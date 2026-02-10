@@ -43,7 +43,6 @@ function initNavigation() {
     item.addEventListener('click', (e) => {
       e.preventDefault();
       const view = item.dataset.view;
-      // Set hash to enable proper routing
       location.hash = view;
     });
   });
@@ -56,7 +55,6 @@ function initNavigation() {
 
 // Hash-based routing
 function initHashRouting() {
-  // Listen for hash changes
   window.addEventListener('hashchange', () => {
     const view = location.hash.replace('#', '') || 'dashboard';
     const navItem = document.querySelector(`.nav-item[data-view="${view}"]`);
@@ -66,7 +64,6 @@ function initHashRouting() {
     loadView(view);
   });
 
-  // Load initial view based on hash
   const initialView = location.hash.replace('#', '') || 'dashboard';
   const navItem = document.querySelector(`.nav-item[data-view="${initialView}"]`);
   if (navItem) {
@@ -128,7 +125,6 @@ async function loadView(view, force = false) {
         await renderAnalytics(content);
         break;
     }
-    // Remove animation class after it completes
     setTimeout(() => content.classList.remove('view-enter'), 400);
     updateLastUpdated();
   } catch (err) {
@@ -141,40 +137,24 @@ async function loadView(view, force = false) {
 
 async function renderDashboard(container) {
   try {
-    const [tasksRes, activityRes, strategyRes, kpisRes, cronRes] = await Promise.all([
+    const [tasksRes, activityRes, strategyRes] = await Promise.all([
       fetch(`${API_BASE}/api/tasks?_t=${Date.now()}`),
       fetch(`${API_BASE}/api/activity?_t=${Date.now()}`),
-      fetch(`${API_BASE}/api/strategy/html?_t=${Date.now()}`),
-      fetch(`${API_BASE}/api/kpis?_t=${Date.now()}`),
-      fetch(`${API_BASE}/api/cron/next?_t=${Date.now()}`)
+      fetch(`${API_BASE}/api/strategy/html?_t=${Date.now()}`)
     ]);
     
     const tasksData = await tasksRes.json();
     const activities = await activityRes.json();
     const strategyData = await strategyRes.json();
-    const kpis = await kpisRes.json();
-    const cronData = await cronRes.json();
     
-    // Calculate stats
-    const today = new Date().toISOString().split('T')[0];
-    const tasksCompletedToday = tasksData.tasks.filter(t => 
-      t.status === 'done' && t.created === today
-    ).length;
+    // Get action items
+    const actionItems = tasksData.tasks.filter(t => 
+      t.status === 'needs-approval' || t.status === 'blocked'
+    );
     
-    // Count active sessions (files < 24h old)
-    let activeSessions = 0;
-    const agentSessions = {
-      dev: '/Users/rawy/.openclaw/agents/dev/sessions',
-      scout: '/Users/rawy/.openclaw/agents/scout/sessions',
-      content: '/Users/rawy/.openclaw/agents/content/sessions'
-    };
+    let html = '<div class="dashboard-content">';
     
-    let html = '<div class="dashboard-container">';
-    
-    // Middle section - Two columns
-    html += '<div class="dashboard-middle">';
-    
-    // Left: Recent Activity
+    // Activity Feed - Full width
     html += `
       <div class="activity-feed">
         <div class="activity-feed-header">
@@ -195,11 +175,7 @@ async function renderDashboard(container) {
       </div>
     `;
     
-    // Right: Action Items
-    const actionItems = tasksData.tasks.filter(t => 
-      t.status === 'needs-approval' || t.status === 'blocked'
-    );
-    
+    // Action Items
     html += `
       <div class="action-items">
         <div class="action-items-header">
@@ -216,8 +192,8 @@ async function renderDashboard(container) {
                   <div class="action-item-meta">${getAgentEmoji(item.assignee)} ${item.assignee} • ${item.id}</div>
                 </div>
                 <div class="action-item-actions">
-                  <button class="btn-action btn-action-approve" onclick="updateTaskStatus('${item.id}', 'done')" title="Approve">✅</button>
-                  <button class="btn-action btn-action-reject" onclick="updateTaskStatus('${item.id}', 'queued')" title="Reject">❌</button>
+                  <button class="btn-action btn-action-approve" onclick="updateTaskStatus('${item.id}', 'done')" title="Approve">✓</button>
+                  <button class="btn-action btn-action-reject" onclick="updateTaskStatus('${item.id}', 'queued')" title="Reject">✕</button>
                 </div>
               </div>
             `).join('')
@@ -225,28 +201,6 @@ async function renderDashboard(container) {
         </div>
       </div>
     `;
-    
-    html += '</div>'; // End middle section
-    
-    // Bottom: Stats
-    html += '<div class="dashboard-stats">';
-    
-    html += `
-      <div class="stat-card">
-        <div class="stat-card-value">${tasksCompletedToday}</div>
-        <div class="stat-card-label">Tasks Completed Today</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-card-value">${kpis.activeAgents}</div>
-        <div class="stat-card-label">Active Agents</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-card-value small-text">${cronData.formattedTime || 'Tonight 23:00'}</div>
-        <div class="stat-card-label">Next Scheduled Job</div>
-      </div>
-    `;
-    
-    html += '</div>'; // End stats
     
     // Collapsible Strategy Panel
     html += `
@@ -276,7 +230,7 @@ async function renderDashboard(container) {
       </div>
     `;
     
-    html += '</div>'; // End dashboard container
+    html += '</div>'; // End dashboard-content
     
     container.innerHTML = html;
   } catch (err) {
@@ -294,6 +248,7 @@ function toggleStrategyPanel() {
 
 function enableStrategyEdit() {
   strategyEditMode = true;
+  strategyExpanded = true;
   loadView('dashboard', true);
 }
 
@@ -380,7 +335,6 @@ function renderKanbanCard(task) {
   const priorityClass = task.priority || 'medium';
   const assigneeClass = task.assignee || 'ops';
   
-  // Determine next status buttons
   const nextButtons = [];
   if (task.status === 'queued') {
     nextButtons.push(`<button class="kanban-card-btn to-progress" onclick="updateTaskStatus('${task.id}', 'in-progress')">▶ In Progress</button>`);
@@ -423,7 +377,6 @@ function toggleTaskExpand(taskId) {
   } else {
     expandedTasks.add(taskId);
   }
-  // Re-render current view to show/hide expanded content
   if (currentView === 'tasks') {
     const content = document.getElementById('content');
     renderKanbanBoard(content);
@@ -436,28 +389,31 @@ async function renderTeamChat(container) {
   const response = await fetch(`${API_BASE}/api/team-chat?agent=${currentChatFilter}&_t=${Date.now()}`);
   const sessions = await response.json();
 
-  let html = `
+  let html = '<div class="unified-chat-container">';
+  
+  // Apple Segmented Control for filters
+  html += `
     <div class="chat-filter-bar">
-      <button class="chat-filter-btn agent-all ${currentChatFilter === 'all' ? 'active' : ''}" onclick="setChatFilter('all')">All</button>
-      <button class="chat-filter-btn agent-dev ${currentChatFilter === 'dev' ? 'active' : ''}" onclick="setChatFilter('dev')">💻 Dev</button>
-      <button class="chat-filter-btn agent-scout ${currentChatFilter === 'scout' ? 'active' : ''}" onclick="setChatFilter('scout')">🔍 Scout</button>
-      <button class="chat-filter-btn agent-content ${currentChatFilter === 'content' ? 'active' : ''}" onclick="setChatFilter('content')">✍️ Content</button>
+      <button class="chat-filter-btn ${currentChatFilter === 'all' ? 'active' : ''}" onclick="setChatFilter('all')">All</button>
+      <button class="chat-filter-btn ${currentChatFilter === 'dev' ? 'active' : ''}" onclick="setChatFilter('dev')">Dev</button>
+      <button class="chat-filter-btn ${currentChatFilter === 'scout' ? 'active' : ''}" onclick="setChatFilter('scout')">Scout</button>
+      <button class="chat-filter-btn ${currentChatFilter === 'content' ? 'active' : ''}" onclick="setChatFilter('content')">Content</button>
     </div>
   `;
 
   if (sessions.length === 0) {
     html += renderEmptyState('No team conversations found', '💬');
+    html += '</div>';
     container.innerHTML = html;
     return;
   }
 
   html += `
-    <div class="unified-chat-container">
-      <div class="unified-chat-header">
-        <span class="unified-chat-title">💬 Team Chat</span>
-        <span class="unified-chat-count">${sessions.length} sessions</span>
-      </div>
-      <div class="unified-chat-timeline" id="chat-timeline">
+    <div class="unified-chat-header">
+      <span class="unified-chat-title">💬 Team Chat</span>
+      <span class="unified-chat-count">${sessions.length} sessions</span>
+    </div>
+    <div class="unified-chat-timeline" id="chat-timeline">
   `;
 
   sessions.forEach((session, index) => {
@@ -508,7 +464,6 @@ async function renderTeamChat(container) {
     if (result) {
       const messageId = `${session.sessionId}-result`;
       const content = renderExpandableContent(result.content, messageId, 300);
-      const fileMentions = extractFileMentions(result.content);
       
       html += `
         <div class="session-message result ${agentColor}">
@@ -522,11 +477,6 @@ async function renderTeamChat(container) {
               <span class="message-to agent-rawy">@Rawy</span>
             </div>
             <div class="message-content">${content}</div>
-            ${fileMentions.length > 0 ? `
-              <div class="message-files">
-                ${fileMentions.map(f => `<span class="message-file">📄 ${escapeHtml(f)}</span>`).join('')}
-              </div>
-            ` : ''}
           </div>
         </div>
       `;
@@ -574,10 +524,10 @@ function toggleMessage(messageId, fullText, maxLength) {
   if (isExpanded) {
     expandedMessages.delete(messageId);
     const truncated = fullText.substring(0, maxLength) + '...';
-    contentEl.innerHTML = `${truncated}<button class="show-more-btn" onclick="toggleMessage('${messageId}', '${fullText.replace(/'/g, "\\'")}', ${maxLength})">Show more</button>`;
+    contentEl.innerHTML = `${escapeHtml(truncated)}<button class="show-more-btn" onclick="toggleMessage('${messageId}', '${fullText.replace(/'/g, "\\'")}', ${maxLength})">Show more</button>`;
   } else {
     expandedMessages.add(messageId);
-    contentEl.innerHTML = `${fullText}<button class="show-more-btn" onclick="toggleMessage('${messageId}', '${fullText.replace(/'/g, "\\'")}', ${maxLength})">Show less</button>`;
+    contentEl.innerHTML = `${escapeHtml(fullText)}<button class="show-more-btn" onclick="toggleMessage('${messageId}', '${fullText.replace(/'/g, "\\'")}', ${maxLength})">Show less</button>`;
   }
 }
 
@@ -598,7 +548,6 @@ async function renderAnalytics(container) {
     // KPI Cards at the top
     html += '<div class="kpi-cards">';
     
-    // Revenue Progress
     const revenuePercent = Math.min(100, Math.round((kpis.revenue / kpis.target) * 100));
     html += `
       <div class="kpi-card">
@@ -611,7 +560,6 @@ async function renderAnalytics(container) {
       </div>
     `;
     
-    // Tasks This Week
     html += `
       <div class="kpi-card">
         <div class="kpi-card-header">✅ Tasks This Week</div>
@@ -620,7 +568,6 @@ async function renderAnalytics(container) {
       </div>
     `;
     
-    // Active Agents
     html += `
       <div class="kpi-card">
         <div class="kpi-card-header">🤖 Active Agents</div>
@@ -629,7 +576,6 @@ async function renderAnalytics(container) {
       </div>
     `;
     
-    // Leads Found
     html += `
       <div class="kpi-card">
         <div class="kpi-card-header">🔍 Leads Found</div>
@@ -653,60 +599,39 @@ async function renderAnalytics(container) {
         <div class="sessions-stats">
           <div class="sessions-stat-row">
             <span class="sessions-stat-label"><span class="sessions-stat-agent dev"></span> Dev</span>
-            <span class="sessions-stat-value">${data.sessionsToday.dev || 0} <small style="color: var(--text-muted); font-size: 0.7rem;">today</small> / ${data.sessionsThisWeek.dev || 0} <small style="color: var(--text-muted); font-size: 0.7rem;">week</small></span>
+            <span class="sessions-stat-value">${data.sessionsToday.dev || 0} <small style="color: var(--text-tertiary); font-size: 0.7rem;">today</small> / ${data.sessionsThisWeek.dev || 0} <small style="color: var(--text-tertiary); font-size: 0.7rem;">week</small></span>
           </div>
           <div class="sessions-stat-row">
             <span class="sessions-stat-label"><span class="sessions-stat-agent scout"></span> Scout</span>
-            <span class="sessions-stat-value">${data.sessionsToday.scout || 0} <small style="color: var(--text-muted); font-size: 0.7rem;">today</small> / ${data.sessionsThisWeek.scout || 0} <small style="color: var(--text-muted); font-size: 0.7rem;">week</small></span>
+            <span class="sessions-stat-value">${data.sessionsToday.scout || 0} <small style="color: var(--text-tertiary); font-size: 0.7rem;">today</small> / ${data.sessionsThisWeek.scout || 0} <small style="color: var(--text-tertiary); font-size: 0.7rem;">week</small></span>
           </div>
           <div class="sessions-stat-row">
             <span class="sessions-stat-label"><span class="sessions-stat-agent content"></span> Content</span>
-            <span class="sessions-stat-value">${data.sessionsToday.content || 0} <small style="color: var(--text-muted); font-size: 0.7rem;">today</small> / ${data.sessionsThisWeek.content || 0} <small style="color: var(--text-muted); font-size: 0.7rem;">week</small></span>
+            <span class="sessions-stat-value">${data.sessionsToday.content || 0} <small style="color: var(--text-tertiary); font-size: 0.7rem;">today</small> / ${data.sessionsThisWeek.content || 0} <small style="color: var(--text-tertiary); font-size: 0.7rem;">week</small></span>
           </div>
         </div>
       </div>
     `;
     
-    // Tokens
-    const totalTokens = (data.totalTokens.dev || 0) + (data.totalTokens.scout || 0) + (data.totalTokens.content || 0);
-    const maxTokens = Math.max(data.totalTokens.dev || 1, data.totalTokens.scout || 1, data.totalTokens.content || 1);
-    
+    // Tokens - simplified (hidden in CSS)
     html += `
       <div class="analytics-card">
         <div class="analytics-card-header">
           <span class="analytics-card-icon">🪙</span>
-          Estimated Tokens
+          Tokens
         </div>
-        <div class="tokens-stats">
-          <div class="tokens-total">
-            <div class="tokens-total-value">${totalTokens.toLocaleString()}</div>
-            <div class="tokens-total-label">Total Tokens (~${Math.round(totalTokens / 4).toLocaleString()} chars)</div>
+        <div class="sessions-stats">
+          <div class="sessions-stat-row">
+            <span class="sessions-stat-label"><span class="sessions-stat-agent dev"></span> Dev</span>
+            <span class="sessions-stat-value">${((data.totalTokens.dev || 0) / 1000).toFixed(1)}k</span>
           </div>
-          <div class="tokens-breakdown">
-            <div class="token-bar-row">
-              <span class="token-bar-label">Dev</span>
-              <div class="token-bar">
-                <div class="token-bar-fill dev" style="width: ${((data.totalTokens.dev || 0) / maxTokens * 100)}%">
-                  <span class="token-bar-value">${((data.totalTokens.dev || 0) / 1000).toFixed(1)}k</span>
-                </div>
-              </div>
-            </div>
-            <div class="token-bar-row">
-              <span class="token-bar-label">Scout</span>
-              <div class="token-bar">
-                <div class="token-bar-fill scout" style="width: ${((data.totalTokens.scout || 0) / maxTokens * 100)}%">
-                  <span class="token-bar-value">${((data.totalTokens.scout || 0) / 1000).toFixed(1)}k</span>
-                </div>
-              </div>
-            </div>
-            <div class="token-bar-row">
-              <span class="token-bar-label">Content</span>
-              <div class="token-bar">
-                <div class="token-bar-fill content" style="width: ${((data.totalTokens.content || 0) / maxTokens * 100)}%">
-                  <span class="token-bar-value">${((data.totalTokens.content || 0) / 1000).toFixed(1)}k</span>
-                </div>
-              </div>
-            </div>
+          <div class="sessions-stat-row">
+            <span class="sessions-stat-label"><span class="sessions-stat-agent scout"></span> Scout</span>
+            <span class="sessions-stat-value">${((data.totalTokens.scout || 0) / 1000).toFixed(1)}k</span>
+          </div>
+          <div class="sessions-stat-row">
+            <span class="sessions-stat-label"><span class="sessions-stat-agent content"></span> Content</span>
+            <span class="sessions-stat-value">${((data.totalTokens.content || 0) / 1000).toFixed(1)}k</span>
           </div>
         </div>
       </div>
@@ -766,9 +691,6 @@ async function renderAnalytics(container) {
                   <td>
                     <div class="comparison-score">
                       <span class="comparison-score-value ${scoreClass}">${agent.score}</span>
-                      <div class="comparison-score-bar">
-                        <div class="comparison-score-fill ${scoreClass}" style="width: ${agent.score}%"></div>
-                      </div>
                     </div>
                   </td>
                 </tr>
@@ -798,17 +720,6 @@ function getAgentColorClass(agent) {
     'main': 'agent-rawy'
   };
   return colorClasses[agent?.toLowerCase()] || 'agent-default';
-}
-
-function extractFileMentions(text) {
-  const files = [];
-  const fileRegex = /(?:\/|\s|^)([\w\-\.\/]+\.(?:js|ts|json|md|css|html|py|txt|yml|yaml|sh|jsx|tsx|vue))(?=\s|$|["'\n])/gi;
-  let match;
-  while ((match = fileRegex.exec(text)) !== null) {
-    const file = match[1].split('/').pop();
-    if (!files.includes(file)) files.push(file);
-  }
-  return files.slice(0, 3);
 }
 
 function getAgentEmoji(agent) {

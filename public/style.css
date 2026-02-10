@@ -1,9 +1,9 @@
-/* Raw Studio CEO Dashboard - Apple Liquid Glass UI */
+/* Raw Studio CEO Dashboard - Apple UI Redesign */
 
 :root {
   /* Apple Dark Mode Color Palette */
   --bg-primary: #000000;
-  --bg-secondary: #1c1c1e;
+  --bg-secondary: rgba(28, 28, 30, 0.65);
   --bg-tertiary: #2c2c2e;
   --bg-quaternary: #3a3a3c;
   
@@ -22,17 +22,14 @@
   --accent-indigo: #5e5ce6;
   --accent-teal: #40c8e0;
   
-  /* Glass Effect Variables */
-  --glass-bg: rgba(255, 255, 255, 0.05);
-  --glass-bg-hover: rgba(255, 255, 255, 0.08);
-  --glass-bg-active: rgba(255, 255, 255, 0.12);
-  --glass-border: rgba(255, 255, 255, 0.08);
-  --glass-border-strong: rgba(255, 255, 255, 0.15);
-  --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
-  --glass-shadow-sm: 0 4px 16px rgba(0, 0, 0, 0.3);
-  --glass-shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.5);
+  /* Apple UI — Minimal, Clean */
+  --glass-bg: rgba(28, 28, 30, 0.65);
+  --glass-bg-hover: rgba(28, 28, 30, 0.75);
+  --glass-bg-active: rgba(255, 255, 255, 0.08);
+  --glass-border: rgba(255, 255, 255, 0.06);
+  --glass-border-strong: rgba(255, 255, 255, 0.1);
   
-  /* Legacy compatibility (mapped to new colors) */
+  /* Legacy compatibility */
   --border-color: var(--glass-border);
   --border-subtle: rgba(255, 255, 255, 0.04);
   --accent-primary: var(--accent);
@@ -47,26 +44,27 @@
   --status-approval: var(--accent-red);
   --status-blocked: var(--accent-orange);
   
-  /* Agent Colors (Apple style) */
+  /* Agent Colors — dots only */
   --agent-dev: var(--accent);
   --agent-scout: var(--accent-green);
   --agent-content: var(--accent-yellow);
   --agent-ops: var(--text-secondary);
   --agent-rawy: var(--accent-purple);
   
-  /* Layout */
-  --sidebar-width: 260px;
-  --top-bar-height: 52px;
-  --radius: 16px;
-  --radius-sm: 12px;
-  --radius-lg: 20px;
+  /* Layout — Apple Standard */
+  --sidebar-width: 240px;
+  --top-bar-height: 44px;
+  --radius: 14px;
+  --radius-sm: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
   --spacing-xs: 4px;
   --spacing-sm: 8px;
   --spacing-md: 16px;
-  --spacing-lg: 24px;
+  --spacing-lg: 28px;
   --spacing-xl: 32px;
   
-  /* Typography */
+  /* Typography — Apple System */
   --font-system: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', sans-serif;
   --font-mono: 'SF Mono', SFMono-Regular, ui-monospace, Menlo, Monaco, Consolas, monospace;
 }
@@ -90,6 +88,7 @@ body {
   min-height: 100vh;
   font-weight: 400;
   letter-spacing: -0.01em;
+  font-size: 15px;
 }
 
 .app {
@@ -98,31 +97,30 @@ body {
 }
 
 /* ===========================================
-   GLASS CARD COMPONENT (Base for all cards)
+   GLASS CARD COMPONENT — Apple Style
    =========================================== */
 
 .glass-card {
   background: var(--glass-bg);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(40px);
+  -webkit-backdrop-filter: blur(40px);
   border-radius: var(--radius);
   border: 1px solid var(--glass-border);
-  box-shadow: var(--glass-shadow);
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: border-color 0.2s ease;
 }
 
 .glass-card:hover {
   background: var(--glass-bg-hover);
-  box-shadow: var(--glass-shadow-lg);
+  border-color: rgba(255, 255, 255, 0.08);
 }
 
 /* ===========================================
-   SIDEBAR - Glass Effect
+   SIDEBAR — Apple Style
    =========================================== */
 
 .sidebar {
   width: var(--sidebar-width);
-  background: rgba(28, 28, 30, 0.85);
+  background: rgba(28, 28, 30, 0.5);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border-right: 1px solid var(--glass-border);
@@ -136,23 +134,17 @@ body {
 }
 
 .logo {
-  padding: var(--spacing-lg);
+  padding: 20px var(--spacing-lg);
   display: flex;
   align-items: center;
-  gap: var(--spacing-sm);
   border-bottom: 1px solid var(--border-subtle);
 }
 
-.logo-icon {
-  font-size: 1.5rem;
-  filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.3));
-}
-
 .logo-text {
-  font-size: 1.25rem;
+  font-size: 17px;
   font-weight: 600;
   color: var(--text-primary);
-  letter-spacing: -0.02em;
+  letter-spacing: -0.01em;
 }
 
 .nav {
@@ -167,37 +159,34 @@ body {
   display: flex;
   align-items: center;
   gap: var(--spacing-sm);
-  padding: 12px var(--spacing-md);
+  padding: 10px var(--spacing-md);
   color: var(--text-secondary);
   text-decoration: none;
   border-radius: var(--radius-sm);
-  transition: all 0.3s ease;
+  transition: all 0.2s ease;
   position: relative;
   font-weight: 500;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+  font-size: 15px;
 }
 
 .nav-item:hover {
-  background: var(--glass-bg-hover);
+  background: var(--glass-bg);
   color: var(--text-primary);
 }
 
 .nav-item.active {
-  background: var(--glass-bg-active);
-  color: var(--accent);
-  border-left: 3px solid var(--accent);
-  margin-left: -3px;
-  padding-left: calc(var(--spacing-md) + 3px);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-primary);
+  /* NO left border accent — Apple style */
 }
 
 .nav-icon {
-  font-size: 1.1rem;
+  font-size: 16px;
   opacity: 0.9;
 }
 
 .nav-text {
   flex: 1;
-  font-size: 0.95rem;
 }
 
 .sidebar-footer {
@@ -206,13 +195,13 @@ body {
 }
 
 .last-updated-top {
-  font-size: 0.75rem;
+  font-size: 12px;
   color: var(--text-quaternary);
   font-weight: 400;
 }
 
 /* ===========================================
-   TOP BAR - Transparent with blur
+   TOP BAR — Apple Style
    =========================================== */
 
 .top-bar {
@@ -220,7 +209,7 @@ body {
   background: rgba(0, 0, 0, 0.6);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
-  border-bottom: 1px solid var(--glass-border);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -230,48 +219,44 @@ body {
   z-index: 20;
 }
 
+/* Brand removed from top bar per spec */
 .brand {
-  font-weight: 600;
-  font-size: 0.95rem;
-  color: var(--text-primary);
-  letter-spacing: -0.01em;
+  display: none;
 }
 
 .top-bar-right {
   display: flex;
   align-items: center;
   gap: var(--spacing-md);
+  margin-left: auto;
 }
 
 .current-time {
   font-family: var(--font-mono);
-  font-size: 0.85rem;
+  font-size: 13px;
   color: var(--text-tertiary);
-  font-weight: 300;
+  font-weight: 500;
   letter-spacing: 0.02em;
 }
 
 .btn-icon {
-  width: 36px;
-  height: 36px;
+  width: 28px;
+  height: 28px;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 10px;
-  border: 1px solid var(--glass-border);
-  background: var(--glass-bg);
-  color: var(--text-tertiary);
+  border-radius: 8px;
+  border: none;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-secondary);
   cursor: pointer;
-  transition: all 0.3s ease;
-  font-size: 0.9rem;
-  backdrop-filter: blur(10px);
+  transition: all 0.2s ease;
+  font-size: 13px;
 }
 
 .btn-icon:hover {
-  background: var(--glass-bg-hover);
+  background: rgba(255, 255, 255, 0.12);
   color: var(--text-primary);
-  border-color: var(--glass-border-strong);
-  transform: scale(1.05);
 }
 
 /* ===========================================
@@ -294,9 +279,9 @@ body {
 }
 
 .header h1 {
-  font-size: 1.75rem;
+  font-size: 34px;
   font-weight: 700;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.03em;
   color: var(--text-primary);
 }
 
@@ -311,7 +296,7 @@ body {
   align-items: center;
   gap: var(--spacing-sm);
   color: var(--text-tertiary);
-  font-size: 0.85rem;
+  font-size: 13px;
   font-family: var(--font-mono);
 }
 
@@ -327,34 +312,35 @@ body {
 }
 
 .btn {
-  padding: var(--spacing-sm) var(--spacing-md);
+  padding: 0 14px;
+  height: 34px;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--glass-border);
-  background: var(--glass-bg);
+  border: none;
+  background: rgba(255, 255, 255, 0.08);
   color: var(--text-primary);
   cursor: pointer;
-  font-size: 0.9rem;
+  font-size: 14px;
   font-weight: 500;
-  transition: all 0.3s ease;
+  transition: all 0.2s ease;
   font-family: var(--font-system);
-  backdrop-filter: blur(10px);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .btn:hover {
-  background: var(--glass-bg-hover);
-  border-color: var(--glass-border-strong);
+  background: rgba(255, 255, 255, 0.12);
 }
 
 .btn-primary {
-  background: var(--accent);
-  border-color: transparent;
+  background: #0A84FF;
   color: white;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .btn-primary:hover {
   background: #0070e0;
-  box-shadow: 0 0 20px rgba(10, 132, 255, 0.4);
+  /* NO box-shadow glow */
 }
 
 .main-content {
@@ -367,7 +353,6 @@ body {
    ANIMATIONS
    =========================================== */
 
-/* Smooth page transitions */
 .view-enter {
   animation: fadeSlideUp 0.4s cubic-bezier(0.4, 0, 0.2, 1);
 }
@@ -383,125 +368,98 @@ body {
   }
 }
 
-/* Pulse for working status */
 @keyframes pulse-glow {
-  0%, 100% { 
-    box-shadow: 0 0 4px currentColor;
-    opacity: 1;
-  }
-  50% { 
-    box-shadow: 0 0 16px currentColor;
-    opacity: 0.9;
-  }
-}
-
-/* Subtle lift animation */
-@keyframes lift {
-  from { transform: translateY(0); }
-  to { transform: translateY(-2px); }
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
 }
 
 /* ===========================================
-   AGENT STATUS PANEL - Glass Cards
+   AGENT STATUS PANEL — Simplified
    =========================================== */
 
 .agent-status-panel {
   background: rgba(0, 0, 0, 0.4);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--glass-border);
-  padding: var(--spacing-md) var(--spacing-lg);
+  padding: 14px var(--spacing-lg);
 }
 
 .agent-status-cards {
   display: flex;
-  gap: var(--spacing-md);
+  gap: 12px;
   flex-wrap: wrap;
 }
 
 .agent-status-card {
   display: flex;
   align-items: center;
-  gap: var(--spacing-sm);
-  padding: var(--spacing-sm) var(--spacing-md);
+  gap: 10px;
+  padding: 10px 14px;
   background: var(--glass-bg);
-  border-radius: var(--radius-sm);
+  border-radius: 10px;
   border: 1px solid var(--glass-border);
-  min-width: 150px;
-  transition: all 0.3s ease;
+  min-width: 140px;
+  transition: border-color 0.2s ease;
   backdrop-filter: blur(10px);
 }
 
 .agent-status-card:hover {
-  transform: scale(1.02);
-  background: var(--glass-bg-hover);
+  border-color: rgba(255, 255, 255, 0.08);
 }
 
-/* Colored left accent border for agents */
-.agent-status-card[data-agent="dev"] {
-  border-left: 3px solid var(--agent-dev);
-}
-
-.agent-status-card[data-agent="scout"] {
-  border-left: 3px solid var(--agent-scout);
-}
-
-.agent-status-card[data-agent="content"] {
-  border-left: 3px solid var(--agent-content);
-}
-
-.agent-status-card[data-agent="ops"] {
-  border-left: 3px solid var(--agent-ops);
-}
+/* NO colored left borders — Apple style */
+.agent-status-card[data-agent="dev"] { }
+.agent-status-card[data-agent="scout"] { }
+.agent-status-card[data-agent="content"] { }
+.agent-status-card[data-agent="ops"] { }
 
 .agent-status-indicator {
-  width: 10px;
-  height: 10px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   flex-shrink: 0;
 }
 
 .agent-status-indicator.green {
   background: var(--accent-green);
-  box-shadow: 0 0 8px var(--accent-green);
 }
 
 .agent-status-indicator.yellow {
   background: var(--accent-orange);
-  box-shadow: 0 0 8px var(--accent-orange);
   animation: pulse-glow 2s ease-in-out infinite;
 }
 
 .agent-status-indicator.red {
   background: var(--accent-red);
-  box-shadow: 0 0 8px var(--accent-red);
 }
 
 .agent-status-info {
   display: flex;
   flex-direction: column;
+  gap: 2px;
 }
 
 .agent-status-name {
   font-weight: 600;
-  font-size: 0.9rem;
+  font-size: 13px;
   text-transform: capitalize;
   letter-spacing: -0.01em;
 }
 
 .agent-status-text {
-  font-size: 0.75rem;
+  font-size: 12px;
   color: var(--text-secondary);
   text-transform: capitalize;
 }
 
 .agent-status-time {
-  font-size: 0.7rem;
+  font-size: 11px;
   color: var(--text-tertiary);
   font-family: var(--font-mono);
 }
 
 /* ===========================================
-   DASHBOARD STYLES
+   DASHBOARD STYLES — Simplified
    =========================================== */
 
 .dashboard-container {
@@ -509,40 +467,32 @@ body {
   margin: 0 auto;
 }
 
-/* Dashboard Middle Section - Two Columns */
-.dashboard-middle {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+/* Dashboard — Single column, full width activity */
+.dashboard-content {
+  display: flex;
+  flex-direction: column;
   gap: var(--spacing-lg);
-  margin-bottom: var(--spacing-lg);
 }
 
-@media (max-width: 1024px) {
-  .dashboard-middle {
-    grid-template-columns: 1fr;
-  }
-}
-
-/* Activity Feed - Glass Effect */
+/* Activity Feed — Full width */
 .activity-feed {
   background: var(--glass-bg);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(40px);
+  -webkit-backdrop-filter: blur(40px);
   border: 1px solid var(--glass-border);
   border-radius: var(--radius);
   overflow: hidden;
-  box-shadow: var(--glass-shadow);
 }
 
 .activity-feed-header {
-  padding: var(--spacing-md) var(--spacing-lg);
+  padding: 20px;
   border-bottom: 1px solid var(--glass-border);
   display: flex;
   align-items: center;
   gap: var(--spacing-sm);
   font-weight: 600;
-  font-size: 1rem;
-  letter-spacing: -0.01em;
+  font-size: 20px;
+  letter-spacing: -0.02em;
 }
 
 .activity-feed-list {
@@ -555,42 +505,34 @@ body {
   display: flex;
   align-items: center;
   gap: var(--spacing-sm);
-  padding: var(--spacing-sm) var(--spacing-md);
-  border-radius: var(--radius-sm);
-  transition: all 0.2s ease;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.03);
-}
-
-.activity-item:last-child {
-  border-bottom: none;
+  padding: 10px var(--spacing-md);
+  border-radius: 8px;
+  transition: background 0.2s ease;
 }
 
 .activity-item:hover {
-  background: var(--glass-bg-hover);
+  background: rgba(255, 255, 255, 0.04);
 }
 
 .activity-timestamp {
   font-family: var(--font-mono);
-  font-size: 0.75rem;
+  font-size: 12px;
   color: var(--text-tertiary);
   min-width: 50px;
 }
 
 .activity-agent-icon {
-  font-size: 0.9rem;
-  width: 28px;
-  height: 28px;
+  font-size: 14px;
+  width: 24px;
+  height: 24px;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--glass-bg);
-  border-radius: 50%;
-  border: 1px solid var(--glass-border);
 }
 
 .activity-description {
   flex: 1;
-  font-size: 0.9rem;
+  font-size: 14px;
   color: var(--text-secondary);
   white-space: nowrap;
   overflow: hidden;
@@ -601,29 +543,28 @@ body {
   padding: var(--spacing-xl);
   text-align: center;
   color: var(--text-tertiary);
-  font-size: 0.9rem;
+  font-size: 14px;
 }
 
-/* Action Items - Glass Effect */
+/* Action Items — Simple list */
 .action-items {
   background: var(--glass-bg);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(40px);
+  -webkit-backdrop-filter: blur(40px);
   border: 1px solid var(--glass-border);
   border-radius: var(--radius);
   overflow: hidden;
-  box-shadow: var(--glass-shadow);
 }
 
 .action-items-header {
-  padding: var(--spacing-md) var(--spacing-lg);
+  padding: 20px;
   border-bottom: 1px solid var(--glass-border);
   display: flex;
   align-items: center;
   gap: var(--spacing-sm);
   font-weight: 600;
-  font-size: 1rem;
-  letter-spacing: -0.01em;
+  font-size: 20px;
+  letter-spacing: -0.02em;
 }
 
 .action-items-list {
@@ -634,20 +575,16 @@ body {
   display: flex;
   align-items: center;
   gap: var(--spacing-md);
-  padding: var(--spacing-md);
+  padding: 16px;
   background: var(--glass-bg);
   border: 1px solid var(--glass-border);
-  border-radius: var(--radius-sm);
-  margin-bottom: var(--spacing-sm);
-  transition: all 0.3s ease;
-  backdrop-filter: blur(10px);
+  border-radius: 10px;
+  margin-bottom: 12px;
+  transition: border-color 0.2s ease;
 }
 
 .action-item:hover {
-  border-color: var(--accent-red);
-  background: var(--glass-bg-hover);
-  transform: translateY(-1px);
-  box-shadow: var(--glass-shadow-sm);
+  border-color: rgba(255, 255, 255, 0.1);
 }
 
 .action-item:last-child {
@@ -655,12 +592,12 @@ body {
 }
 
 .action-item-type {
-  font-size: 0.65rem;
+  font-size: 11px;
   text-transform: uppercase;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--accent-red);
-  min-width: 80px;
-  letter-spacing: 0.05em;
+  min-width: 90px;
+  letter-spacing: 0.03em;
 }
 
 .action-item-content {
@@ -670,21 +607,21 @@ body {
 
 .action-item-title {
   font-weight: 500;
-  font-size: 0.95rem;
-  margin-bottom: var(--spacing-xs);
+  font-size: 15px;
+  margin-bottom: 4px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .action-item-meta {
-  font-size: 0.8rem;
+  font-size: 13px;
   color: var(--text-tertiary);
 }
 
 .action-item-actions {
   display: flex;
-  gap: var(--spacing-xs);
+  gap: 6px;
 }
 
 .btn-action {
@@ -693,16 +630,16 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 10px;
+  border-radius: 8px;
   border: 1px solid var(--glass-border);
-  background: var(--glass-bg);
+  background: rgba(255, 255, 255, 0.05);
   cursor: pointer;
-  font-size: 1rem;
-  transition: all 0.3s ease;
+  font-size: 14px;
+  transition: all 0.2s ease;
 }
 
 .btn-action:hover {
-  transform: scale(1.1);
+  background: rgba(255, 255, 255, 0.1);
 }
 
 .btn-action-approve {
@@ -710,7 +647,6 @@ body {
 }
 
 .btn-action-approve:hover {
-  background: rgba(48, 209, 88, 0.2);
   border-color: var(--accent-green);
 }
 
@@ -719,97 +655,40 @@ body {
 }
 
 .btn-action-reject:hover {
-  background: rgba(255, 69, 58, 0.2);
   border-color: var(--accent-red);
 }
 
-/* Dashboard Stats - Glass Cards */
+/* Dashboard Stats — REMOVED per spec */
+/* These classes kept for compatibility but not used */
 .dashboard-stats {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: var(--spacing-md);
-  margin-bottom: var(--spacing-lg);
-}
-
-@media (max-width: 768px) {
-  .dashboard-stats {
-    grid-template-columns: 1fr;
-  }
+  display: none;
 }
 
 .stat-card {
-  background: var(--glass-bg);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid var(--glass-border);
-  border-radius: var(--radius);
-  padding: var(--spacing-lg);
-  text-align: center;
-  transition: all 0.3s ease;
-  box-shadow: var(--glass-shadow);
-  position: relative;
-  overflow: hidden;
+  display: none;
 }
 
-.stat-card::after {
-  content: '';
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  height: 3px;
-  background: linear-gradient(90deg, var(--accent), var(--accent-purple));
-  opacity: 0.8;
-}
-
-.stat-card:hover {
-  transform: translateY(-4px);
-  box-shadow: var(--glass-shadow-lg);
-  background: var(--glass-bg-hover);
-}
-
-.stat-card-value {
-  font-size: 2.5rem;
-  font-weight: 300;
-  color: var(--text-primary);
-  margin-bottom: var(--spacing-xs);
-  letter-spacing: -0.02em;
-}
-
-.stat-card-value.small-text {
-  font-size: 1.5rem;
-  font-weight: 400;
-}
-
-.stat-card-label {
-  font-size: 0.85rem;
-  color: var(--text-secondary);
-  font-weight: 500;
-  letter-spacing: 0.02em;
-}
-
-/* Collapsible Strategy Panel - Glass Effect */
+/* Collapsible Strategy Panel */
 .strategy-panel {
   background: var(--glass-bg);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(40px);
+  -webkit-backdrop-filter: blur(40px);
   border: 1px solid var(--glass-border);
   border-radius: var(--radius);
   overflow: hidden;
-  box-shadow: var(--glass-shadow);
 }
 
 .strategy-panel-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: var(--spacing-md) var(--spacing-lg);
+  padding: 16px 20px;
   cursor: pointer;
-  transition: background 0.3s ease;
+  transition: background 0.2s ease;
 }
 
 .strategy-panel-header:hover {
-  background: var(--glass-bg-hover);
+  background: rgba(255, 255, 255, 0.04);
 }
 
 .strategy-panel-title {
@@ -817,12 +696,12 @@ body {
   align-items: center;
   gap: var(--spacing-sm);
   font-weight: 600;
-  font-size: 1rem;
+  font-size: 17px;
   letter-spacing: -0.01em;
 }
 
 .strategy-panel-arrow {
-  font-size: 0.8rem;
+  font-size: 12px;
   color: var(--text-tertiary);
   transition: transform 0.3s ease;
 }
@@ -842,7 +721,7 @@ body {
 }
 
 .strategy-panel-inner {
-  padding: var(--spacing-lg);
+  padding: 20px;
   border-top: 1px solid var(--glass-border);
 }
 
@@ -853,7 +732,7 @@ body {
 }
 
 .strategy-content h1 {
-  font-size: 1.5rem;
+  font-size: 24px;
   margin-bottom: var(--spacing-md);
   padding-bottom: var(--spacing-sm);
   border-bottom: 1px solid var(--glass-border);
@@ -862,15 +741,15 @@ body {
 }
 
 .strategy-content h2 {
-  font-size: 1.25rem;
+  font-size: 20px;
   margin: var(--spacing-lg) 0 var(--spacing-sm);
-  color: var(--accent);
+  color: var(--text-primary);
   font-weight: 600;
   letter-spacing: -0.01em;
 }
 
 .strategy-content h3 {
-  font-size: 1rem;
+  font-size: 17px;
   margin: var(--spacing-md) 0 var(--spacing-xs);
   font-weight: 600;
 }
@@ -879,6 +758,7 @@ body {
   margin-bottom: var(--spacing-sm);
   line-height: 1.6;
   color: var(--text-secondary);
+  font-size: 15px;
 }
 
 .strategy-content ul,
@@ -890,6 +770,7 @@ body {
 .strategy-content li {
   margin-bottom: var(--spacing-xs);
   color: var(--text-secondary);
+  font-size: 15px;
 }
 
 .strategy-content strong {
@@ -911,7 +792,7 @@ body {
 }
 
 /* ===========================================
-   KANBAN BOARD - Glass Columns & Cards
+   KANBAN BOARD — Apple Style
    =========================================== */
 
 .kanban-actions {
@@ -937,51 +818,40 @@ body {
   min-width: 280px;
   max-width: 350px;
   background: var(--glass-bg);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(40px);
+  -webkit-backdrop-filter: blur(40px);
   border: 1px solid var(--glass-border);
   border-radius: var(--radius);
   display: flex;
   flex-direction: column;
   max-height: calc(100vh - 280px);
-  box-shadow: var(--glass-shadow);
 }
 
 .kanban-column-header {
-  padding: var(--spacing-md) var(--spacing-lg);
+  padding: 16px 20px;
   border-radius: var(--radius) var(--radius) 0 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
   font-weight: 600;
-  font-size: 0.9rem;
-  background: var(--glass-bg-hover);
+  font-size: 15px;
+  background: rgba(255, 255, 255, 0.03);
   border-bottom: 1px solid var(--glass-border);
 }
 
-.kanban-column-header.queued {
-  border-top: 3px solid var(--text-tertiary);
-}
-
-.kanban-column-header.in-progress {
-  border-top: 3px solid var(--accent);
-}
-
-.kanban-column-header.done {
-  border-top: 3px solid var(--accent-green);
-}
-
-.kanban-column-header.needs-approval {
-  border-top: 3px solid var(--accent-red);
-}
+/* NO colored top borders — Apple style */
+.kanban-column-header.queued { }
+.kanban-column-header.in-progress { }
+.kanban-column-header.done { }
+.kanban-column-header.needs-approval { }
 
 .kanban-column-count {
-  background: var(--glass-bg);
-  padding: 2px 10px;
-  border-radius: 12px;
-  font-size: 0.8rem;
-  font-weight: 700;
-  border: 1px solid var(--glass-border);
+  background: rgba(255, 255, 255, 0.08);
+  padding: 4px 10px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
 }
 
 .kanban-column-body {
@@ -990,68 +860,44 @@ body {
   padding: var(--spacing-sm);
 }
 
-/* Kanban Cards - Glass Effect */
+/* Kanban Cards — Clean Apple Style */
 .kanban-card {
-  background: var(--glass-bg);
-  backdrop-filter: blur(10px);
+  background: rgba(255, 255, 255, 0.04);
   border: 1px solid var(--glass-border);
-  border-radius: var(--radius-sm);
-  padding: var(--spacing-md);
-  margin-bottom: var(--spacing-sm);
+  border-radius: 10px;
+  padding: 16px;
+  margin-bottom: 10px;
   cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: border-color 0.2s ease;
 }
 
-/* Column-specific hover glows */
-.kanban-column:has(.kanban-column-header.queued) .kanban-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 0 20px rgba(255, 255, 255, 0.05);
-  border-color: var(--glass-border-strong);
-  background: var(--glass-bg-hover);
+.kanban-card:hover {
+  border-color: rgba(255, 255, 255, 0.1);
 }
 
-.kanban-column:has(.kanban-column-header.in-progress) .kanban-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 0 20px rgba(10, 132, 255, 0.1);
-  border-color: var(--accent);
-  background: var(--glass-bg-hover);
-}
-
-.kanban-column:has(.kanban-column-header.done) .kanban-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 0 20px rgba(48, 209, 88, 0.1);
-  border-color: var(--accent-green);
-  background: var(--glass-bg-hover);
-}
-
-.kanban-column:has(.kanban-column-header.needs-approval) .kanban-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 0 20px rgba(255, 69, 58, 0.1);
-  border-color: var(--accent-red);
-  background: var(--glass-bg-hover);
-}
+/* NO transform on hover — Apple style */
 
 .kanban-card.expanded {
   border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent), var(--glass-shadow);
 }
 
 .kanban-card-header {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  margin-bottom: var(--spacing-sm);
+  margin-bottom: 10px;
 }
 
 .kanban-card-title {
   font-weight: 600;
-  font-size: 0.95rem;
+  font-size: 15px;
   line-height: 1.4;
   flex: 1;
   margin-right: var(--spacing-sm);
   letter-spacing: -0.01em;
 }
 
+/* Priority shown as small dot only */
 .kanban-card-priority {
   width: 8px;
   height: 8px;
@@ -1061,31 +907,28 @@ body {
 
 .kanban-card-priority.high {
   background: var(--accent-red);
-  box-shadow: 0 0 8px var(--accent-red);
 }
 
 .kanban-card-priority.medium {
   background: var(--accent-orange);
-  box-shadow: 0 0 6px var(--accent-orange);
 }
 
 .kanban-card-priority.low {
   background: var(--accent-green);
-  box-shadow: 0 0 6px var(--accent-green);
 }
 
 .kanban-card-meta {
   display: flex;
   align-items: center;
   gap: var(--spacing-sm);
-  margin-bottom: var(--spacing-sm);
+  margin-bottom: 10px;
 }
 
 .kanban-card-assignee {
-  font-size: 0.75rem;
-  padding: 3px 10px;
-  border-radius: 12px;
-  font-weight: 600;
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 10px;
+  font-weight: 500;
   letter-spacing: 0.02em;
 }
 
@@ -1110,7 +953,7 @@ body {
 }
 
 .kanban-card-date {
-  font-size: 0.75rem;
+  font-size: 12px;
   color: var(--text-tertiary);
   font-family: var(--font-mono);
 }
@@ -1123,14 +966,14 @@ body {
 }
 
 .kanban-card-description {
-  font-size: 0.85rem;
+  font-size: 14px;
   color: var(--text-secondary);
   line-height: 1.5;
   margin-bottom: var(--spacing-md);
 }
 
 .kanban-card-deadline {
-  font-size: 0.8rem;
+  font-size: 13px;
   color: var(--text-tertiary);
   margin-bottom: var(--spacing-md);
   font-family: var(--font-mono);
@@ -1138,7 +981,7 @@ body {
 
 .kanban-card-actions {
   display: flex;
-  gap: var(--spacing-xs);
+  gap: 6px;
   flex-wrap: wrap;
 }
 
@@ -1148,195 +991,33 @@ body {
   padding: 8px 12px;
   border-radius: 8px;
   border: 1px solid var(--glass-border);
-  background: var(--glass-bg);
+  background: rgba(255, 255, 255, 0.04);
   color: var(--text-secondary);
-  font-size: 0.75rem;
+  font-size: 12px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.3s ease;
+  transition: all 0.2s ease;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 4px;
-  backdrop-filter: blur(5px);
 }
 
 .kanban-card-btn:hover {
-  background: var(--glass-bg-hover);
+  background: rgba(255, 255, 255, 0.08);
   color: var(--text-primary);
-  border-color: var(--glass-border-strong);
-}
-
-.kanban-card-btn.to-progress:hover {
-  border-color: var(--accent);
-  color: var(--accent);
-  background: rgba(10, 132, 255, 0.1);
-}
-
-.kanban-card-btn.to-done:hover {
-  border-color: var(--accent-green);
-  color: var(--accent-green);
-  background: rgba(48, 209, 88, 0.1);
-}
-
-.kanban-card-btn.to-approval:hover {
-  border-color: var(--accent-red);
-  color: var(--accent-red);
-  background: rgba(255, 69, 58, 0.1);
+  border-color: rgba(255, 255, 255, 0.12);
 }
 
 .kanban-empty {
   text-align: center;
   padding: var(--spacing-xl);
   color: var(--text-tertiary);
-  font-size: 0.85rem;
+  font-size: 14px;
 }
 
 /* ===========================================
-   AGENT STATS CARDS - Glass Effect
-   =========================================== */
-
-.agent-stats-section {
-  margin-bottom: var(--spacing-xl);
-}
-
-.agent-stats-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: var(--spacing-md);
-}
-
-.agent-stats-card {
-  background: var(--glass-bg);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid var(--glass-border);
-  border-radius: var(--radius);
-  padding: var(--spacing-md);
-  transition: all 0.3s ease;
-  box-shadow: var(--glass-shadow);
-}
-
-.agent-stats-card:hover {
-  border-color: var(--glass-border-strong);
-  transform: translateY(-2px);
-  box-shadow: var(--glass-shadow-lg);
-}
-
-.agent-stats-card.dev {
-  border-top: 2px solid var(--agent-dev);
-}
-
-.agent-stats-card.scout {
-  border-top: 2px solid var(--agent-scout);
-}
-
-.agent-stats-card.content {
-  border-top: 2px solid var(--agent-content);
-}
-
-.agent-stats-header {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-sm);
-  margin-bottom: var(--spacing-sm);
-}
-
-.agent-stats-emoji {
-  font-size: 1.2rem;
-}
-
-.agent-stats-name {
-  font-weight: 600;
-  font-size: 1rem;
-  text-transform: capitalize;
-  letter-spacing: -0.01em;
-}
-
-.agent-stats-score {
-  display: flex;
-  align-items: baseline;
-  gap: var(--spacing-xs);
-  margin-bottom: var(--spacing-sm);
-}
-
-.agent-stats-score .score-value {
-  font-size: 2rem;
-  font-weight: 300;
-  font-family: var(--font-mono);
-  letter-spacing: -0.02em;
-}
-
-.agent-stats-score .score-label {
-  font-size: 0.85rem;
-  color: var(--text-secondary);
-}
-
-.agent-stats-score.green .score-value {
-  color: var(--accent-green);
-}
-
-.agent-stats-score.yellow .score-value {
-  color: var(--accent-orange);
-}
-
-.agent-stats-score.red .score-value {
-  color: var(--accent-red);
-}
-
-.progress-bar {
-  height: 6px;
-  background: var(--glass-bg);
-  border-radius: 3px;
-  overflow: hidden;
-  margin-bottom: var(--spacing-md);
-  border: 1px solid var(--glass-border);
-}
-
-.progress-fill {
-  height: 100%;
-  border-radius: 2px;
-  transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.progress-fill.green {
-  background: linear-gradient(90deg, var(--accent-green), #4ade80);
-}
-
-.progress-fill.yellow {
-  background: linear-gradient(90deg, var(--accent-orange), #fbbf24);
-}
-
-.progress-fill.red {
-  background: linear-gradient(90deg, var(--accent-red), #f87171);
-}
-
-.agent-stats-details {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--spacing-sm);
-}
-
-.stat-item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-}
-
-.stat-value {
-  font-weight: 600;
-  font-size: 0.95rem;
-  font-family: var(--font-mono);
-}
-
-.stat-label {
-  font-size: 0.75rem;
-  color: var(--text-secondary);
-}
-
-/* ===========================================
-   MODAL STYLES - Glass Effect
+   MODAL STYLES — Apple Style
    =========================================== */
 
 .modal-overlay {
@@ -1345,39 +1026,38 @@ body {
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(0, 0, 0, 0.7);
+  background: rgba(0, 0, 0, 0.5);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 1000;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
 }
 
 .modal-content {
   background: var(--glass-bg);
-  backdrop-filter: blur(30px);
-  -webkit-backdrop-filter: blur(30px);
+  backdrop-filter: blur(40px);
+  -webkit-backdrop-filter: blur(40px);
   border: 1px solid var(--glass-border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius);
   width: 90%;
   max-width: 500px;
   max-height: 90vh;
   overflow-y: auto;
-  box-shadow: var(--glass-shadow-lg);
 }
 
 .modal-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: var(--spacing-md) var(--spacing-lg);
+  padding: 16px 20px;
   border-bottom: 1px solid var(--glass-border);
 }
 
 .modal-header h3 {
   margin: 0;
-  font-size: 1.1rem;
+  font-size: 17px;
   font-weight: 600;
   letter-spacing: -0.01em;
 }
@@ -1386,35 +1066,33 @@ body {
   background: none;
   border: none;
   color: var(--text-secondary);
-  font-size: 1.5rem;
+  font-size: 20px;
   cursor: pointer;
   padding: 0;
-  width: 32px;
-  height: 32px;
+  width: 24px;
+  height: 24px;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 8px;
-  transition: all 0.2s ease;
+  transition: color 0.2s ease;
 }
 
 .modal-close:hover {
   color: var(--text-primary);
-  background: var(--glass-bg-hover);
 }
 
 #new-task-form {
-  padding: var(--spacing-lg);
+  padding: 20px;
 }
 
 .form-group {
-  margin-bottom: var(--spacing-md);
+  margin-bottom: 16px;
 }
 
 .form-group label {
   display: block;
-  margin-bottom: var(--spacing-xs);
-  font-size: 0.85rem;
+  margin-bottom: 6px;
+  font-size: 13px;
   color: var(--text-secondary);
   font-weight: 500;
 }
@@ -1423,14 +1101,14 @@ body {
 .form-group textarea,
 .form-group select {
   width: 100%;
-  padding: 12px var(--spacing-md);
+  padding: 10px 12px;
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-sm);
-  background: rgba(0, 0, 0, 0.3);
+  background: rgba(0, 0, 0, 0.4);
   color: var(--text-primary);
-  font-size: 0.95rem;
+  font-size: 15px;
   font-family: var(--font-system);
-  transition: all 0.3s ease;
+  transition: border-color 0.2s ease;
 }
 
 .form-group input:focus,
@@ -1438,164 +1116,63 @@ body {
 .form-group select:focus {
   outline: none;
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.2);
 }
 
 .form-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: var(--spacing-md);
+  gap: 16px;
 }
 
 .modal-actions {
   display: flex;
   justify-content: flex-end;
-  gap: var(--spacing-sm);
-  margin-top: var(--spacing-lg);
+  gap: 10px;
+  margin-top: 24px;
 }
 
 /* ===========================================
-   KPI CARDS - Glass Effect (Analytics)
+   TEAM CHAT — Apple Style
    =========================================== */
 
-.kpi-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: var(--spacing-md);
-  margin-bottom: var(--spacing-xl);
-}
-
-.kpi-card {
-  background: var(--glass-bg);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid var(--glass-border);
-  border-radius: var(--radius);
-  padding: var(--spacing-md);
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-sm);
-  box-shadow: var(--glass-shadow);
-  transition: all 0.3s ease;
-}
-
-.kpi-card:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--glass-shadow-lg);
-}
-
-.kpi-card-header {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-sm);
-  font-size: 0.85rem;
-  color: var(--text-secondary);
-  font-weight: 500;
-}
-
-.kpi-card-value {
-  font-size: 1.75rem;
-  font-weight: 300;
-  color: var(--text-primary);
-  font-family: var(--font-mono);
-  letter-spacing: -0.02em;
-}
-
-.kpi-card-subtitle {
-  font-size: 0.75rem;
-  color: var(--text-tertiary);
-}
-
-.kpi-progress-bar {
-  height: 6px;
-  background: var(--glass-bg);
-  border-radius: 3px;
-  overflow: hidden;
-  margin-top: var(--spacing-xs);
-  border: 1px solid var(--glass-border);
-}
-
-.kpi-progress-fill {
-  height: 100%;
-  border-radius: 2px;
-  background: linear-gradient(90deg, var(--accent), var(--accent-purple));
-  transition: width 0.5s ease;
-}
-
-.kpi-progress-fill.success {
-  background: linear-gradient(90deg, var(--accent-green), #4ade80);
-}
-
-.kpi-progress-fill.warning {
-  background: linear-gradient(90deg, var(--accent-orange), #fbbf24);
-}
-
-/* ===========================================
-   TEAM CHAT STYLES - Glass Bubbles
-   =========================================== */
-
+/* Segmented Control — Apple Style */
 .chat-filter-bar {
   display: flex;
-  gap: var(--spacing-sm);
   margin-bottom: var(--spacing-lg);
-  padding: var(--spacing-md);
-  background: var(--glass-bg);
-  backdrop-filter: blur(20px);
+  background: rgba(0, 0, 0, 0.4);
   border: 1px solid var(--glass-border);
-  border-radius: var(--radius);
-  flex-wrap: wrap;
-  box-shadow: var(--glass-shadow);
+  border-radius: var(--radius-sm);
+  padding: 4px;
+  width: fit-content;
 }
 
 .chat-filter-btn {
-  padding: 8px var(--spacing-md);
-  border: 1px solid var(--glass-border);
-  border-radius: 16px;
-  background: var(--glass-bg);
+  padding: 8px 16px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
   color: var(--text-secondary);
-  font-size: 0.85rem;
+  font-size: 14px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.3s ease;
-  backdrop-filter: blur(5px);
+  transition: all 0.2s ease;
 }
 
 .chat-filter-btn:hover {
-  background: var(--glass-bg-hover);
   color: var(--text-primary);
 }
 
+/* Active segment: solid white background, dark text */
 .chat-filter-btn.active {
-  background: var(--accent);
-  border-color: transparent;
-  color: white;
-  box-shadow: 0 4px 12px rgba(10, 132, 255, 0.3);
-}
-
-.chat-filter-btn.agent-all.active {
-  background: var(--text-tertiary);
-}
-
-.chat-filter-btn.agent-dev.active {
-  background: var(--agent-dev);
-  box-shadow: 0 4px 12px rgba(10, 132, 255, 0.3);
-}
-
-.chat-filter-btn.agent-scout.active {
-  background: var(--agent-scout);
-  box-shadow: 0 4px 12px rgba(48, 209, 88, 0.3);
-}
-
-.chat-filter-btn.agent-content.active {
-  background: var(--agent-content);
+  background: white;
   color: #000;
-  box-shadow: 0 4px 12px rgba(255, 214, 10, 0.3);
 }
 
-.chat-filter-btn.agent-ops.active {
-  background: var(--agent-ops);
-  box-shadow: 0 4px 12px rgba(152, 152, 157, 0.3);
-}
+/* Inactive segments: transparent, gray text */
+.chat-filter-btn.agent-all { }
+.chat-filter-btn.agent-dev { }
+.chat-filter-btn.agent-scout { }
+.chat-filter-btn.agent-content { }
 
 /* Unified Team Chat Timeline */
 .unified-chat-container {
@@ -1606,29 +1183,27 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: var(--spacing-md) var(--spacing-lg);
+  padding: 16px 20px;
   background: var(--glass-bg);
-  backdrop-filter: blur(20px);
+  backdrop-filter: blur(40px);
   border: 1px solid var(--glass-border);
   border-radius: var(--radius);
   margin-bottom: var(--spacing-md);
-  box-shadow: var(--glass-shadow);
 }
 
 .unified-chat-title {
-  font-size: 1.1rem;
+  font-size: 17px;
   font-weight: 600;
   color: var(--text-primary);
   letter-spacing: -0.01em;
 }
 
 .unified-chat-count {
-  font-size: 0.85rem;
+  font-size: 13px;
   color: var(--text-secondary);
-  background: var(--glass-bg);
+  background: rgba(255, 255, 255, 0.08);
   padding: 4px 12px;
-  border-radius: 12px;
-  border: 1px solid var(--glass-border);
+  border-radius: 10px;
   font-family: var(--font-mono);
 }
 
@@ -1638,22 +1213,19 @@ body {
   gap: var(--spacing-md);
 }
 
-/* Session Pair with Glass Effect */
+/* Session Pair — Clean, no left borders */
 .session-pair {
   background: var(--glass-bg);
-  backdrop-filter: blur(20px);
+  backdrop-filter: blur(40px);
   border: 1px solid var(--glass-border);
   border-radius: var(--radius);
   padding: var(--spacing-md);
   animation: fadeSlideUp 0.4s ease-out;
-  transition: all 0.3s ease;
-  box-shadow: var(--glass-shadow);
+  transition: border-color 0.2s ease;
 }
 
 .session-pair:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--glass-shadow-lg);
-  border-color: var(--glass-border-strong);
+  border-color: rgba(255, 255, 255, 0.08);
 }
 
 .session-separator {
@@ -1667,8 +1239,8 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: var(--spacing-md);
-  padding-bottom: var(--spacing-sm);
+  margin-bottom: 16px;
+  padding-bottom: 12px;
   border-bottom: 1px solid var(--glass-border);
 }
 
@@ -1676,17 +1248,15 @@ body {
   display: flex;
   align-items: center;
   gap: var(--spacing-sm);
-  padding: 6px var(--spacing-sm);
-  border-radius: 16px;
-  background: var(--glass-bg);
-  border: 1px solid var(--glass-border);
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
   font-weight: 600;
-  font-size: 0.9rem;
-  backdrop-filter: blur(5px);
+  font-size: 14px;
 }
 
 .session-agent-emoji {
-  font-size: 1rem;
+  font-size: 14px;
 }
 
 .session-agent-name {
@@ -1694,39 +1264,32 @@ body {
 }
 
 .session-time {
-  font-size: 0.8rem;
+  font-size: 13px;
   color: var(--text-tertiary);
   font-family: var(--font-mono);
 }
 
-/* Chat Bubbles - Glass Effect */
+/* Chat Bubbles — Rounder, lighter */
 .session-message {
   display: flex;
-  gap: var(--spacing-md);
-  padding: var(--spacing-md);
-  border-radius: var(--radius-sm);
-  transition: all 0.2s ease;
-  animation: fadeSlideUp 0.3s ease-out;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 12px;
+  transition: background 0.2s ease;
 }
 
 .session-message:hover {
-  background: var(--glass-bg-hover);
+  background: rgba(255, 255, 255, 0.02);
 }
 
+/* NO colored left borders — Apple style */
 .session-message.instruction {
-  border-left: 3px solid var(--agent-rawy);
-  margin-bottom: var(--spacing-sm);
-  background: rgba(191, 90, 242, 0.05);
+  margin-bottom: 8px;
 }
 
 .session-message.result {
-  border-left: 3px solid transparent;
+  /* NO border-left-color per agent */
 }
-
-.session-message.result.agent-dev { border-left-color: var(--agent-dev); }
-.session-message.result.agent-scout { border-left-color: var(--agent-scout); }
-.session-message.result.agent-content { border-left-color: var(--agent-content); }
-.session-message.result.agent-ops { border-left-color: var(--agent-ops); }
 
 .session-message-body {
   flex: 1;
@@ -1736,148 +1299,72 @@ body {
 .session-message-header {
   display: flex;
   align-items: center;
-  gap: var(--spacing-sm);
-  margin-bottom: var(--spacing-xs);
+  gap: 6px;
+  margin-bottom: 6px;
   flex-wrap: wrap;
 }
 
 .message-avatar {
-  width: 40px;
-  height: 40px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.2rem;
+  font-size: 14px;
   flex-shrink: 0;
-  border: 2px solid transparent;
-  transition: transform 0.2s ease;
-  background: var(--glass-bg);
-  backdrop-filter: blur(5px);
-}
-
-.message-avatar:hover {
-  transform: scale(1.1);
+  border: none;
+  background: rgba(255, 255, 255, 0.08);
 }
 
 .avatar-emoji {
-  font-size: 1.1rem;
+  font-size: 14px;
 }
 
-/* Agent Color Coding */
-.agent-rawy {
-  color: var(--agent-rawy);
-}
-
-.agent-rawy .message-avatar,
-.message-avatar.agent-rawy {
-  background: rgba(191, 90, 242, 0.15);
-  border-color: var(--agent-rawy);
-}
-
-.agent-dev {
-  color: var(--agent-dev);
-}
-
-.agent-dev .message-avatar,
-.message-avatar.agent-dev {
-  background: rgba(10, 132, 255, 0.15);
-  border-color: var(--agent-dev);
-}
-
-.agent-scout {
-  color: var(--agent-scout);
-}
-
-.agent-scout .message-avatar,
-.message-avatar.agent-scout {
-  background: rgba(48, 209, 88, 0.15);
-  border-color: var(--agent-scout);
-}
-
-.agent-content {
-  color: var(--agent-content);
-}
-
-.agent-content .message-avatar,
-.message-avatar.agent-content {
-  background: rgba(255, 214, 10, 0.15);
-  border-color: var(--agent-content);
-}
-
-.agent-ops {
-  color: var(--agent-ops);
-}
-
-.agent-ops .message-avatar,
-.message-avatar.agent-ops {
-  background: rgba(152, 152, 157, 0.15);
-  border-color: var(--agent-ops);
-}
-
-.agent-default {
-  color: var(--text-secondary);
-}
-
-.agent-default .message-avatar,
-.message-avatar.agent-default {
-  background: var(--glass-bg);
-  border-color: var(--glass-border);
-}
+/* Agent colors — text only, no backgrounds */
+.agent-rawy { color: var(--agent-rawy); }
+.agent-dev { color: var(--agent-dev); }
+.agent-scout { color: var(--agent-scout); }
+.agent-content { color: var(--agent-content); }
+.agent-ops { color: var(--agent-ops); }
+.agent-default { color: var(--text-secondary); }
 
 .message-from {
   font-weight: 600;
-  font-size: 0.9rem;
+  font-size: 14px;
   letter-spacing: -0.01em;
 }
 
 .message-arrow {
   color: var(--text-tertiary);
-  font-size: 0.85rem;
+  font-size: 12px;
 }
 
 .message-to {
   font-weight: 500;
-  font-size: 0.85rem;
-  opacity: 0.85;
+  font-size: 13px;
   color: var(--text-secondary);
 }
 
 .message-content {
-  font-size: 0.9rem;
+  font-size: 14px;
   color: var(--text-primary);
   line-height: 1.5;
   white-space: pre-wrap;
   word-break: break-word;
-  background: var(--glass-bg);
-  padding: var(--spacing-sm) var(--spacing-md);
-  border-radius: 18px;
-  border: 1px solid var(--glass-border);
-  backdrop-filter: blur(10px);
-  margin-top: var(--spacing-xs);
+  background: rgba(255, 255, 255, 0.06);
+  padding: 12px 16px;
+  border-radius: 20px;
+  margin-top: 6px;
 }
 
+/* File mentions — removed per spec (too cluttered) */
 .message-files {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--spacing-xs);
-  margin-top: var(--spacing-sm);
+  display: none;
 }
 
 .message-file {
-  font-size: 0.75rem;
-  color: var(--accent);
-  background: var(--glass-bg);
-  padding: 4px 12px;
-  border-radius: 12px;
-  border: 1px solid var(--glass-border);
-  transition: all 0.2s ease;
-  text-decoration: none;
-}
-
-.message-file:hover {
-  background: rgba(10, 132, 255, 0.2);
-  border-color: var(--accent);
+  display: none;
 }
 
 /* Expandable message content */
@@ -1889,17 +1376,16 @@ body {
   display: inline-flex;
   align-items: center;
   gap: var(--spacing-xs);
-  margin-top: var(--spacing-sm);
+  margin-top: 10px;
   padding: 6px 12px;
-  background: var(--glass-bg);
+  background: rgba(255, 255, 255, 0.08);
   border: 1px solid var(--glass-border);
-  border-radius: 12px;
+  border-radius: 10px;
   color: var(--accent);
-  font-size: 0.8rem;
+  font-size: 13px;
   font-weight: 500;
   cursor: pointer;
   transition: all 0.2s ease;
-  backdrop-filter: blur(5px);
 }
 
 .message-content-truncated .show-more-btn:hover {
@@ -1908,7 +1394,7 @@ body {
 }
 
 /* ===========================================
-   ANALYTICS SECTION - Glass Cards
+   ANALYTICS SECTION — Simplified
    =========================================== */
 
 .analytics-container {
@@ -1924,47 +1410,45 @@ body {
 
 .analytics-card {
   background: var(--glass-bg);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(40px);
+  -webkit-backdrop-filter: blur(40px);
   border: 1px solid var(--glass-border);
   border-radius: var(--radius);
-  padding: var(--spacing-lg);
-  box-shadow: var(--glass-shadow);
-  transition: all 0.3s ease;
+  padding: 20px;
+  transition: border-color 0.2s ease;
 }
 
 .analytics-card:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--glass-shadow-lg);
+  border-color: rgba(255, 255, 255, 0.08);
 }
 
 .analytics-card-header {
   display: flex;
   align-items: center;
   gap: var(--spacing-sm);
-  margin-bottom: var(--spacing-md);
-  font-size: 1rem;
+  margin-bottom: 16px;
+  font-size: 15px;
   font-weight: 600;
   color: var(--text-primary);
   letter-spacing: -0.01em;
 }
 
 .analytics-card-icon {
-  font-size: 1.2rem;
+  font-size: 16px;
 }
 
 /* Sessions Stats */
 .sessions-stats {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-md);
+  gap: 12px;
 }
 
 .sessions-stat-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: var(--spacing-sm) 0;
+  padding: 10px 0;
   border-bottom: 1px solid var(--glass-border);
 }
 
@@ -1975,124 +1459,120 @@ body {
 .sessions-stat-label {
   display: flex;
   align-items: center;
-  gap: var(--spacing-sm);
-  font-size: 0.9rem;
+  gap: 10px;
+  font-size: 14px;
   color: var(--text-secondary);
 }
 
 .sessions-stat-agent {
-  width: 10px;
-  height: 10px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
 }
 
-.sessions-stat-agent.dev { background: var(--agent-dev); box-shadow: 0 0 6px var(--agent-dev); }
-.sessions-stat-agent.scout { background: var(--agent-scout); box-shadow: 0 0 6px var(--agent-scout); }
-.sessions-stat-agent.content { background: var(--agent-content); box-shadow: 0 0 6px var(--agent-content); }
-.sessions-stat-agent.ops { background: var(--agent-ops); box-shadow: 0 0 6px var(--agent-ops); }
+.sessions-stat-agent.dev { background: var(--agent-dev); }
+.sessions-stat-agent.scout { background: var(--agent-scout); }
+.sessions-stat-agent.content { background: var(--agent-content); }
+.sessions-stat-agent.ops { background: var(--agent-ops); }
 
 .sessions-stat-value {
-  font-size: 1.1rem;
+  font-size: 15px;
   font-weight: 600;
   color: var(--text-primary);
   font-family: var(--font-mono);
 }
 
-/* Tokens Stats */
-.tokens-stats {
-  display: flex;
-  flex-direction: column;
+/* KPI Cards — Larger numbers, less decoration */
+.kpi-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: var(--spacing-md);
+  margin-bottom: var(--spacing-xl);
 }
 
-.tokens-total {
-  text-align: center;
-  padding: var(--spacing-md);
+.kpi-card {
   background: var(--glass-bg);
-  border-radius: var(--radius-sm);
+  backdrop-filter: blur(40px);
+  -webkit-backdrop-filter: blur(40px);
   border: 1px solid var(--glass-border);
-}
-
-.tokens-total-value {
-  font-size: 2rem;
-  font-weight: 300;
-  color: var(--text-primary);
-  font-family: var(--font-mono);
-  letter-spacing: -0.02em;
-}
-
-.tokens-total-label {
-  font-size: 0.85rem;
-  color: var(--text-secondary);
-}
-
-.tokens-breakdown {
+  border-radius: var(--radius);
+  padding: 20px;
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-sm);
+  gap: 6px;
+  transition: border-color 0.2s ease;
 }
 
-.token-bar-row {
+.kpi-card:hover {
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.kpi-card-header {
   display: flex;
   align-items: center;
   gap: var(--spacing-sm);
-}
-
-.token-bar-label {
-  width: 60px;
-  font-size: 0.85rem;
+  font-size: 13px;
   color: var(--text-secondary);
-  text-transform: capitalize;
   font-weight: 500;
 }
 
-.token-bar {
-  flex: 1;
-  height: 20px;
-  background: var(--glass-bg);
-  border-radius: 4px;
-  overflow: hidden;
-  position: relative;
-  border: 1px solid var(--glass-border);
-}
-
-.token-bar-fill {
-  height: 100%;
-  border-radius: 3px;
-  transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.token-bar-fill.dev {
-  background: linear-gradient(90deg, var(--agent-dev), #5ac8fa);
-}
-
-.token-bar-fill.scout {
-  background: linear-gradient(90deg, var(--agent-scout), #34c759);
-}
-
-.token-bar-fill.content {
-  background: linear-gradient(90deg, var(--agent-content), #ffcc00);
-}
-
-.token-bar-value {
-  position: absolute;
-  right: 8px;
-  top: 50%;
-  transform: translateY(-50%);
-  font-size: 0.75rem;
-  font-weight: 600;
+.kpi-card-value {
+  font-size: 48px;
+  font-weight: 200;
   color: var(--text-primary);
-  text-shadow: 0 1px 2px rgba(0,0,0,0.5);
-  font-family: var(--font-mono);
+  font-family: var(--font-system);
+  letter-spacing: -0.03em;
 }
 
-/* Tasks Chart */
+.kpi-card-subtitle {
+  font-size: 13px;
+  color: var(--text-tertiary);
+}
+
+.kpi-progress-bar {
+  height: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 2px;
+  overflow: hidden;
+  margin-top: 8px;
+}
+
+.kpi-progress-fill {
+  height: 100%;
+  border-radius: 2px;
+  background: var(--accent);
+  transition: width 0.5s ease;
+}
+
+.kpi-progress-fill.success {
+  background: var(--accent-green);
+}
+
+.kpi-progress-fill.warning {
+  background: var(--accent-orange);
+}
+
+/* Tokens — removed per spec (too noisy) */
+.tokens-stats,
+.tokens-breakdown,
+.token-bar-row,
+.token-bar,
+.token-bar-fill,
+.token-bar-label,
+.token-bar-value,
+.tokens-total,
+.tokens-total-value,
+.tokens-total-label {
+  display: none;
+}
+
+/* Tasks Chart — Thinner bars, rounded caps, single color */
 .tasks-chart {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  height: 150px;
-  gap: var(--spacing-sm);
+  height: 120px;
+  gap: var(--spacing-md);
   padding-top: var(--spacing-md);
 }
 
@@ -2101,18 +1581,16 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--spacing-xs);
+  gap: 6px;
 }
 
 .chart-bar {
-  width: 100%;
-  min-width: 30px;
-  max-width: 50px;
-  background: linear-gradient(180deg, var(--accent), var(--accent-purple));
-  border-radius: 8px 8px 0 0;
-  transition: height 0.5s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s ease;
+  width: 8px;
+  max-width: 8px;
+  background: var(--accent);
+  border-radius: 4px 4px 4px 4px;
+  transition: height 0.5s cubic-bezier(0.4, 0, 0.2, 1);
   position: relative;
-  cursor: pointer;
 }
 
 .chart-bar:hover {
@@ -2124,25 +1602,24 @@ body {
   top: -18px;
   left: 50%;
   transform: translateX(-50%);
-  font-size: 0.75rem;
+  font-size: 12px;
   font-weight: 600;
   color: var(--text-primary);
   font-family: var(--font-mono);
 }
 
 .chart-bar-label {
-  font-size: 0.75rem;
+  font-size: 12px;
   color: var(--text-tertiary);
 }
 
-/* Agent Comparison Table */
+/* Agent Comparison Table — Clean, no colored bars */
 .comparison-table-wrapper {
   background: var(--glass-bg);
-  backdrop-filter: blur(20px);
+  backdrop-filter: blur(40px);
   border: 1px solid var(--glass-border);
   border-radius: var(--radius);
   overflow: hidden;
-  box-shadow: var(--glass-shadow);
 }
 
 .comparison-table {
@@ -2152,18 +1629,18 @@ body {
 
 .comparison-table th,
 .comparison-table td {
-  padding: var(--spacing-md);
+  padding: 16px 20px;
   text-align: left;
   border-bottom: 1px solid var(--glass-border);
 }
 
 .comparison-table th {
-  background: var(--glass-bg-hover);
+  background: rgba(255, 255, 255, 0.04);
   font-weight: 600;
-  font-size: 0.8rem;
+  font-size: 13px;
   color: var(--text-secondary);
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.02em;
 }
 
 .comparison-table tr:last-child td {
@@ -2171,7 +1648,7 @@ body {
 }
 
 .comparison-table tr:hover td {
-  background: var(--glass-bg-hover);
+  background: rgba(255, 255, 255, 0.02);
 }
 
 .comparison-agent {
@@ -2182,58 +1659,33 @@ body {
 }
 
 .comparison-agent-emoji {
-  font-size: 1.2rem;
+  font-size: 16px;
 }
 
 .comparison-score {
   display: flex;
   align-items: center;
-  gap: var(--spacing-sm);
+  gap: 10px;
 }
 
 .comparison-score-value {
   font-weight: 600;
-  font-size: 1rem;
+  font-size: 15px;
   font-family: var(--font-mono);
+  min-width: 24px;
 }
 
-.comparison-score-value.high {
-  color: var(--accent-green);
-}
+.comparison-score-value.high { color: var(--accent-green); }
+.comparison-score-value.medium { color: var(--accent-orange); }
+.comparison-score-value.low { color: var(--accent-red); }
 
-.comparison-score-value.medium {
-  color: var(--accent-orange);
-}
-
-.comparison-score-value.low {
-  color: var(--accent-red);
-}
-
+/* NO score bars — just the number */
 .comparison-score-bar {
-  width: 60px;
-  height: 6px;
-  background: var(--glass-bg);
-  border-radius: 3px;
-  overflow: hidden;
-  border: 1px solid var(--glass-border);
+  display: none;
 }
 
 .comparison-score-fill {
-  height: 100%;
-  border-radius: 2px;
-  transition: width 0.5s ease;
-}
-
-.comparison-score-fill.high {
-  background: linear-gradient(90deg, var(--accent-green), #4ade80);
-}
-
-.comparison-score-fill.medium {
-  background: linear-gradient(90deg, var(--accent-orange), #fbbf24);
-}
-
-.comparison-score-fill.low {
-  background: linear-gradient(90deg, var(--accent-red), #f87171);
+  display: none;
 }
 
 /* ===========================================
@@ -2247,14 +1699,14 @@ body {
 }
 
 .empty-state-icon {
-  font-size: 3rem;
-  margin-bottom: var(--spacing-md);
+  font-size: 48px;
+  margin-bottom: 16px;
   opacity: 0.5;
 }
 
 .empty-state h3 {
-  font-size: 1.25rem;
-  margin-bottom: var(--spacing-sm);
+  font-size: 17px;
+  margin-bottom: 6px;
   color: var(--text-secondary);
   font-weight: 600;
 }
@@ -2265,6 +1717,7 @@ body {
   justify-content: center;
   padding: var(--spacing-xl);
   color: var(--text-tertiary);
+  font-size: 15px;
 }
 
 .error-state {
@@ -2273,15 +1726,16 @@ body {
   border: 1px solid rgba(255, 69, 58, 0.3);
   border-radius: var(--radius);
   color: var(--accent-red);
+  font-size: 14px;
 }
 
 /* ===========================================
-   SCROLLBAR STYLING (WebKit)
+   SCROLLBAR STYLING — macOS Style
    =========================================== */
 
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
 }
 
 ::-webkit-scrollbar-track {
@@ -2289,13 +1743,17 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--glass-bg);
-  border-radius: 4px;
-  border: 1px solid var(--glass-border);
+  background: transparent;
+  border-radius: 3px;
+}
+
+/* Only show on hover */
+:hover::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.2);
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--glass-bg-hover);
+  background: rgba(255, 255, 255, 0.3);
 }
 
 ::-webkit-scrollbar-corner {
@@ -2309,6 +1767,7 @@ body {
 @media (max-width: 768px) {
   :root {
     --sidebar-width: 0;
+    --spacing-lg: 20px;
   }
   
   .sidebar {
@@ -2320,7 +1779,7 @@ body {
   
   .sidebar.open {
     transform: translateX(0);
-    width: 280px;
+    width: 260px;
   }
   
   .main {
@@ -2330,19 +1789,18 @@ body {
   .mobile-menu-toggle {
     display: block;
     position: fixed;
-    bottom: var(--spacing-md);
-    right: var(--spacing-md);
+    bottom: 20px;
+    right: 20px;
     width: 56px;
     height: 56px;
     border-radius: 50%;
     background: var(--accent);
     color: white;
     border: none;
-    font-size: 1.5rem;
-    box-shadow: 0 4px 20px rgba(10, 132, 255, 0.4);
+    font-size: 20px;
+    box-shadow: 0 4px 20px rgba(10, 132, 255, 0.3);
     z-index: 99;
     cursor: pointer;
-    backdrop-filter: blur(10px);
     transition: transform 0.2s ease;
   }
   
@@ -2358,22 +1816,19 @@ body {
     padding: 0 var(--spacing-md);
   }
   
-  .brand {
-    font-size: 0.9rem;
-  }
-  
-  .current-time {
-    font-size: 0.8rem;
-  }
-  
   .header {
     flex-direction: column;
     align-items: flex-start;
     gap: var(--spacing-sm);
+    padding: var(--spacing-md);
   }
   
   .header h1 {
-    font-size: 1.4rem;
+    font-size: 28px;
+  }
+  
+  .main-content {
+    padding: var(--spacing-md);
   }
   
   .kanban-board {
@@ -2385,64 +1840,56 @@ body {
     min-width: 260px;
   }
   
-  .dashboard-middle {
-    grid-template-columns: 1fr;
-  }
-  
-  .dashboard-stats {
-    grid-template-columns: 1fr;
-  }
-  
   .analytics-grid {
     grid-template-columns: 1fr;
   }
 
   .tasks-chart {
-    height: 120px;
-  }
-
-  .chart-bar {
-    min-width: 20px;
+    height: 100px;
   }
   
   .comparison-table {
-    font-size: 0.85rem;
+    font-size: 14px;
   }
 
   .comparison-table th,
   .comparison-table td {
-    padding: var(--spacing-sm);
+    padding: 12px;
   }
 
   .chat-filter-bar {
-    padding: var(--spacing-sm);
+    width: 100%;
+    overflow-x: auto;
   }
 
   .session-message {
-    gap: var(--spacing-sm);
+    gap: 10px;
   }
 
   .message-avatar {
-    width: 32px;
-    height: 32px;
-    font-size: 0.9rem;
+    width: 28px;
+    height: 28px;
   }
 
   .message-content {
-    font-size: 0.9rem;
-    padding: var(--spacing-sm);
-    border-radius: 14px;
+    font-size: 14px;
+    padding: 10px 14px;
+    border-radius: 16px;
   }
   
   .action-item {
     flex-direction: column;
     align-items: flex-start;
-    gap: var(--spacing-sm);
+    gap: 10px;
   }
   
   .action-item-actions {
     width: 100%;
     justify-content: flex-end;
+  }
+
+  .kpi-card-value {
+    font-size: 36px;
   }
 }
 
