@@ -411,15 +411,33 @@ function renderTimeline() {
     return;
   }
 
+  // Group items by date
+  const groupedItems = groupTimelineByDate(timelineData);
   let html = '';
 
-  for (const item of timelineData) {
-    html += renderTimelineCard(item);
+  for (const [dateKey, items] of Object.entries(groupedItems)) {
+    const isToday = isDateToday(dateKey);
+    const dateLabel = formatDateLabel(dateKey);
+    const expandedClass = isToday ? 'expanded' : '';
+    const chevron = isToday ? '▾' : '▸';
+
+    html += `
+      <div class="timeline-date-group ${expandedClass}" data-date="${dateKey}">
+        <div class="timeline-date-header" onclick="toggleDateGroup('${dateKey}')">
+          <span class="timeline-date-chevron">${chevron}</span>
+          <span class="timeline-date-label">${dateLabel}</span>
+          <span class="timeline-date-count">${items.length}</span>
+        </div>
+        <div class="timeline-date-content">
+          ${items.map(item => renderTimelineCard(item)).join('')}
+        </div>
+      </div>
+    `;
   }
 
   container.innerHTML = html;
 
-  // Add click handlers
+  // Add click handlers to timeline cards
   document.querySelectorAll('.timeline-card').forEach(card => {
     card.addEventListener('click', () => {
       const itemId = card.dataset.id;
@@ -427,6 +445,66 @@ function renderTimeline() {
       expandItem(itemId, itemType);
     });
   });
+}
+
+function groupTimelineByDate(items) {
+  const groups = {};
+
+  for (const item of items) {
+    const dateKey = getDateKey(item.timestamp);
+    if (!groups[dateKey]) {
+      groups[dateKey] = [];
+    }
+    groups[dateKey].push(item);
+  }
+
+  // Sort date keys in descending order (newest first)
+  const sortedKeys = Object.keys(groups).sort((a, b) => new Date(b) - new Date(a));
+
+  // Create ordered object
+  const orderedGroups = {};
+  for (const key of sortedKeys) {
+    orderedGroups[key] = groups[key];
+  }
+
+  return orderedGroups;
+}
+
+function getDateKey(timestamp) {
+  const date = new Date(timestamp);
+  return date.toISOString().split('T')[0]; // YYYY-MM-DD format
+}
+
+function isDateToday(dateKey) {
+  const today = new Date().toISOString().split('T')[0];
+  return dateKey === today;
+}
+
+function isDateYesterday(dateKey) {
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  return dateKey === yesterday.toISOString().split('T')[0];
+}
+
+function formatDateLabel(dateKey) {
+  if (isDateToday(dateKey)) return 'Today';
+  if (isDateYesterday(dateKey)) return 'Yesterday';
+
+  const date = new Date(dateKey);
+  return date.toLocaleDateString('en-US', {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric'
+  });
+}
+
+function toggleDateGroup(dateKey) {
+  const group = document.querySelector(`.timeline-date-group[data-date="${dateKey}"]`);
+  if (group) {
+    group.classList.toggle('expanded');
+    const chevron = group.querySelector('.timeline-date-chevron');
+    chevron.textContent = group.classList.contains('expanded') ? '▾' : '▸';
+  }
 }
 
 function renderTimelineCard(item) {
