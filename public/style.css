@@ -934,6 +934,346 @@ body {
 .agent-detail-name.agent-ledger { color: var(--agent-ledger); }
 
 /* ===========================================
+   AGENT DETAIL POPUP - POLISHED
+   =========================================== */
+
+.agent-detail-modal {
+  max-width: 600px !important;
+  border-radius: 16px !important;
+  overflow: hidden;
+  animation: modalEnter 150ms ease-out;
+}
+
+@keyframes modalEnter {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.agent-detail-modal .expanded-close {
+  width: 32px;
+  height: 32px;
+  font-size: 22px;
+  z-index: 10;
+}
+
+.agent-detail-modal .expanded-close:hover {
+  color: var(--accent-primary);
+  background: var(--bg-hover);
+}
+
+/* Header Styles */
+.agent-detail-header {
+  padding: var(--spacing-xl);
+  position: relative;
+}
+
+.agent-detail-header-border {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+}
+
+.agent-detail-header-border.rawy { background: var(--agent-rawy); }
+.agent-detail-header-border.dev { background: var(--agent-dev); }
+.agent-detail-header-border.scout { background: var(--agent-scout); }
+.agent-detail-header-border.content { background: var(--agent-content); }
+.agent-detail-header-border.ops { background: var(--agent-ops); }
+.agent-detail-header-border.atlas { background: var(--agent-atlas); }
+.agent-detail-header-border.ledger { background: var(--agent-ledger); }
+
+.agent-detail-identity {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-md);
+  margin-bottom: var(--spacing-sm);
+}
+
+.agent-detail-emoji {
+  font-size: 48px;
+  line-height: 1;
+}
+
+.agent-detail-name {
+  font-size: 28px;
+  font-weight: 700;
+  text-transform: capitalize;
+  letter-spacing: -0.02em;
+}
+
+.agent-detail-meta-row {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-md);
+  margin-left: calc(48px + var(--spacing-md));
+}
+
+.agent-detail-status-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.agent-detail-status-badge.active {
+  background: rgba(74, 222, 128, 0.15);
+  color: var(--success);
+}
+
+.agent-detail-status-badge.idle {
+  background: rgba(154, 154, 154, 0.15);
+  color: var(--text-secondary);
+}
+
+.agent-detail-status-badge.collab {
+  background: rgba(245, 158, 11, 0.15);
+  color: var(--warning);
+}
+
+.agent-detail-role {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.agent-detail-last-active {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+/* Body */
+.agent-detail-body {
+  padding: 0 var(--spacing-xl) var(--spacing-xl);
+  overflow-y: auto;
+  max-height: calc(85vh - 140px);
+}
+
+/* Section Styles */
+.agent-detail-section {
+  margin-bottom: var(--spacing-xl);
+}
+
+.agent-detail-section:last-child {
+  margin-bottom: 0;
+}
+
+.agent-detail-section-header {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+  padding-bottom: var(--spacing-sm);
+  margin-bottom: var(--spacing-md);
+  border-bottom: 1px solid var(--border-divider);
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.agent-detail-section-header.rawy { color: var(--agent-rawy); }
+.agent-detail-section-header.dev { color: var(--agent-dev); }
+.agent-detail-section-header.scout { color: var(--agent-scout); }
+.agent-detail-section-header.content { color: var(--agent-content); }
+.agent-detail-section-header.ops { color: var(--agent-ops); }
+.agent-detail-section-header.atlas { color: var(--agent-atlas); }
+.agent-detail-section-header.ledger { color: var(--agent-ledger); }
+
+/* Task Cards */
+.agent-detail-task-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.agent-detail-task-card {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spacing-md);
+  padding: var(--spacing-md);
+  background: var(--bg-primary);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  transition: all 0.15s ease;
+}
+
+.agent-detail-task-card:hover {
+  background: var(--bg-tertiary);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.agent-detail-task-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-top: 4px;
+  flex-shrink: 0;
+}
+
+.agent-detail-task-dot.done { background: var(--success); }
+.agent-detail-task-dot.in-progress { background: var(--accent-primary); }
+.agent-detail-task-dot.queued { background: var(--text-muted); }
+
+.agent-detail-task-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.agent-detail-task-title {
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--text-primary);
+  margin-bottom: 6px;
+}
+
+.agent-detail-task-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+}
+
+.agent-detail-task-id {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  padding: 2px 6px;
+  background: var(--bg-tertiary);
+  border-radius: 4px;
+  color: var(--text-muted);
+}
+
+.agent-detail-task-status {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 10px;
+  text-transform: uppercase;
+}
+
+.agent-detail-task-status.done {
+  background: rgba(74, 222, 128, 0.12);
+  color: var(--success);
+}
+
+.agent-detail-task-status.in-progress {
+  background: rgba(91, 155, 240, 0.12);
+  color: var(--accent-primary);
+}
+
+.agent-detail-task-status.queued {
+  background: rgba(154, 154, 154, 0.12);
+  color: var(--text-secondary);
+}
+
+/* Empty State */
+.agent-detail-empty {
+  color: var(--text-muted);
+  font-size: 13px;
+  font-style: italic;
+  padding: var(--spacing-md);
+  background: var(--bg-primary);
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--border-subtle);
+}
+
+/* Collaboration Cards */
+.agent-detail-collab-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.agent-detail-collab-card {
+  padding: var(--spacing-md);
+  background: var(--bg-primary);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  border-left: 3px solid;
+  transition: all 0.15s ease;
+}
+
+.agent-detail-collab-card:hover {
+  background: var(--bg-tertiary);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.agent-detail-collab-card.rawy { border-left-color: var(--agent-rawy); }
+.agent-detail-collab-card.dev { border-left-color: var(--agent-dev); }
+.agent-detail-collab-card.scout { border-left-color: var(--agent-scout); }
+.agent-detail-collab-card.content { border-left-color: var(--agent-content); }
+.agent-detail-collab-card.ops { border-left-color: var(--agent-ops); }
+.agent-detail-collab-card.atlas { border-left-color: var(--agent-atlas); }
+.agent-detail-collab-card.ledger { border-left-color: var(--agent-ledger); }
+
+.agent-detail-collab-arrow {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.agent-detail-collab-arrow.rawy { color: var(--agent-rawy); }
+.agent-detail-collab-arrow.dev { color: var(--agent-dev); }
+.agent-detail-collab-arrow.scout { color: var(--agent-scout); }
+.agent-detail-collab-arrow.content { color: var(--agent-content); }
+.agent-detail-collab-arrow.ops { color: var(--agent-ops); }
+.agent-detail-collab-arrow.atlas { color: var(--agent-atlas); }
+.agent-detail-collab-arrow.ledger { color: var(--agent-ledger); }
+
+.agent-detail-collab-topic {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-primary);
+  margin-bottom: 6px;
+  font-style: italic;
+}
+
+.agent-detail-collab-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+  font-size: 12px;
+}
+
+.agent-detail-collab-direction {
+  font-weight: 500;
+}
+
+.agent-detail-collab-status {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 10px;
+  text-transform: uppercase;
+}
+
+.agent-detail-collab-status.open {
+  background: rgba(74, 222, 128, 0.12);
+  color: var(--success);
+}
+
+.agent-detail-collab-status.escalated {
+  background: rgba(245, 158, 11, 0.12);
+  color: var(--warning);
+}
+
+.agent-detail-collab-status.resolved {
+  background: rgba(154, 154, 154, 0.12);
+  color: var(--text-secondary);
+}
+
+.agent-detail-collab-exchanges {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+/* ===========================================
    EXPANDED CARD OVERLAY
    =========================================== */
 

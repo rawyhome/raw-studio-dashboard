@@ -187,7 +187,7 @@ async function showAgentDetailModal(agent) {
   const overlay = document.getElementById('expanded-overlay');
   const content = document.getElementById('expanded-content');
   const agentEmojis = { dev: '💻', scout: '🔍', content: '✍️', ops: '🔧', atlas: '🌍', ledger: '💰', rawy: '🎬' };
-  const agentRoles = { dev: 'Developer', scout: 'Scout', content: 'Content', ops: 'Ops', atlas: 'Atlas', ledger: 'Ledger', rawy: 'COO' };
+  const agentRoles = { dev: 'Developer', scout: 'Scout', content: 'Content Creator', ops: 'Operations', atlas: 'Atlas', ledger: 'Ledger', rawy: 'COO' };
   const status = agentsData[agent] || { status: 'idle', lastActiveMinutes: null };
   const statusInfo = getStatusInfo(status.status);
 
@@ -210,32 +210,45 @@ async function showAgentDetailModal(agent) {
   const details = agentDetailsData[agent];
 
   let html = `
-    <div class="expanded-header">
-      <span class="timeline-card-type" style="background: var(--agent-${agent}, #6366f1); color: white;">${agentEmojis[agent]} Agent</span>
-      <h2 class="agent-detail-name agent-${agent}">${agentEmojis[agent]} ${agent.charAt(0).toUpperCase() + agent.slice(1)}</h2>
-      <div style="margin-top: var(--spacing-sm); display: flex; gap: var(--spacing-md); align-items: center;">
-        <span class="card-badge ${statusInfo.class}">${statusInfo.label}</span>
-        <span style="color: var(--text-secondary);">${agentRoles[agent]}</span>
-        <span style="color: var(--text-secondary);">Last active: ${formatLastActive(status.lastActiveMinutes)}</span>
+    <div class="expanded-card agent-detail-modal">
+      <div class="agent-detail-header">
+        <div class="agent-detail-header-border ${agent}"></div>
+        <div class="agent-detail-identity">
+          <div class="agent-detail-emoji">${agentEmojis[agent]}</div>
+          <h2 class="agent-detail-name agent-${agent}">${agent}</h2>
+        </div>
+        <div class="agent-detail-meta-row">
+          <span class="agent-detail-status-badge ${statusInfo.class}">${statusInfo.label}</span>
+          <span class="agent-detail-role">${agentRoles[agent]}</span>
+          <span class="agent-detail-last-active">Last active: ${formatLastActive(status.lastActiveMinutes)}</span>
+        </div>
       </div>
-    </div>
-    <div class="expanded-body">
+      <div class="agent-detail-body">
   `;
 
   // Tasks Section
-  html += '<div class="agent-detail-section" style="margin-bottom: var(--spacing-lg);">';
-  html += `<div class="agent-detail-section-title" style="font-size: 16px; font-weight: 600; margin-bottom: var(--spacing-sm); color: var(--text-primary);">📋 Tasks (${details.tasks.length})</div>`;
+  html += `
+    <div class="agent-detail-section">
+      <div class="agent-detail-section-header ${agent}">
+        <span>📋</span>
+        <span>Tasks (${details.tasks.length})</span>
+      </div>
+  `;
   if (details.tasks.length === 0) {
-    html += '<div class="agent-detail-empty" style="color: var(--text-muted); padding: var(--spacing-sm);">No tasks assigned</div>';
+    html += '<div class="agent-detail-empty">No tasks assigned</div>';
   } else {
-    html += '<div class="agent-detail-list">';
+    html += '<div class="agent-detail-task-list">';
     for (const task of details.tasks) {
+      const statusDotClass = task.status === 'done' ? 'done' : task.status === 'in-progress' ? 'in-progress' : 'queued';
       html += `
-        <div class="agent-detail-item" style="padding: var(--spacing-sm); border-bottom: 1px solid var(--border); margin-bottom: var(--spacing-xs);">
-          <div class="agent-detail-item-title" style="font-weight: 500; margin-bottom: 4px;">${escapeHtml(task.title)}</div>
-          <div class="agent-detail-item-meta" style="color: var(--text-secondary); font-size: 12px;">
-            ${task.id}
-            <span class="card-badge ${task.status}" style="margin-left: var(--spacing-sm);">${formatStatus(task.status)}</span>
+        <div class="agent-detail-task-card">
+          <div class="agent-detail-task-dot ${statusDotClass}"></div>
+          <div class="agent-detail-task-content">
+            <div class="agent-detail-task-title">${escapeHtml(task.title)}</div>
+            <div class="agent-detail-task-meta">
+              <span class="agent-detail-task-id">${task.id}</span>
+              <span class="agent-detail-task-status ${statusDotClass}">${formatStatus(task.status)}</span>
+            </div>
           </div>
         </div>
       `;
@@ -245,18 +258,27 @@ async function showAgentDetailModal(agent) {
   html += '</div>';
 
   // Initiated Collabs Section
-  html += '<div class="agent-detail-section" style="margin-bottom: var(--spacing-lg);">';
-  html += `<div class="agent-detail-section-title" style="font-size: 16px; font-weight: 600; margin-bottom: var(--spacing-sm); color: var(--text-primary);">💬 Collaborations Started (${details.collabs.initiated.length})</div>`;
+  html += `
+    <div class="agent-detail-section">
+      <div class="agent-detail-section-header ${agent}">
+        <span>💬</span>
+        <span>Collaborations Started (${details.collabs.initiated.length})</span>
+      </div>
+  `;
   if (details.collabs.initiated.length === 0) {
-    html += '<div class="agent-detail-empty" style="color: var(--text-muted); padding: var(--spacing-sm);">No collaborations started</div>';
+    html += '<div class="agent-detail-empty">No collaborations started</div>';
   } else {
-    html += '<div class="agent-detail-list">';
+    html += '<div class="agent-detail-collab-list">';
     for (const collab of details.collabs.initiated) {
       html += `
-        <div class="agent-detail-item" style="padding: var(--spacing-sm); border-bottom: 1px solid var(--border); margin-bottom: var(--spacing-xs);">
-          <div class="agent-detail-item-title" style="font-weight: 500; margin-bottom: 4px;">${escapeHtml(collab.topic)}</div>
-          <div class="agent-detail-item-meta" style="color: var(--text-secondary); font-size: 12px;">
-            → ${collab.tagged} • <span class="card-badge ${collab.status}">${collab.status}</span> • ${collab.exchangesCount} exchanges
+        <div class="agent-detail-collab-card ${collab.tagged}">
+          <div class="agent-detail-collab-topic">"${escapeHtml(collab.topic)}"</div>
+          <div class="agent-detail-collab-meta">
+            <span class="agent-detail-collab-direction">
+              <span class="agent-detail-collab-arrow ${collab.tagged}">→</span> ${collab.tagged}
+            </span>
+            <span class="agent-detail-collab-status ${collab.status}">${collab.status}</span>
+            <span class="agent-detail-collab-exchanges">${collab.exchangesCount} exchanges</span>
           </div>
         </div>
       `;
@@ -266,18 +288,27 @@ async function showAgentDetailModal(agent) {
   html += '</div>';
 
   // Helped Collabs Section
-  html += '<div class="agent-detail-section" style="margin-bottom: var(--spacing-lg);">';
-  html += `<div class="agent-detail-section-title" style="font-size: 16px; font-weight: 600; margin-bottom: var(--spacing-sm); color: var(--text-primary);">🤝 Helped Others (${details.collabs.helped.length})</div>`;
+  html += `
+    <div class="agent-detail-section">
+      <div class="agent-detail-section-header ${agent}">
+        <span>🤝</span>
+        <span>Helped Others (${details.collabs.helped.length})</span>
+      </div>
+  `;
   if (details.collabs.helped.length === 0) {
-    html += '<div class="agent-detail-empty" style="color: var(--text-muted); padding: var(--spacing-sm);">No help given yet</div>';
+    html += '<div class="agent-detail-empty">No help given yet</div>';
   } else {
-    html += '<div class="agent-detail-list">';
+    html += '<div class="agent-detail-collab-list">';
     for (const collab of details.collabs.helped) {
       html += `
-        <div class="agent-detail-item" style="padding: var(--spacing-sm); border-bottom: 1px solid var(--border); margin-bottom: var(--spacing-xs);">
-          <div class="agent-detail-item-title" style="font-weight: 500; margin-bottom: 4px;">${escapeHtml(collab.topic)}</div>
-          <div class="agent-detail-item-meta" style="color: var(--text-secondary); font-size: 12px;">
-            ← ${collab.initiator} • <span class="card-badge ${collab.status}">${collab.status}</span> • ${collab.exchangesCount} exchanges
+        <div class="agent-detail-collab-card ${collab.initiator}">
+          <div class="agent-detail-collab-topic">"${escapeHtml(collab.topic)}"</div>
+          <div class="agent-detail-collab-meta">
+            <span class="agent-detail-collab-direction">
+              <span class="agent-detail-collab-arrow ${collab.initiator}">←</span> ${collab.initiator}
+            </span>
+            <span class="agent-detail-collab-status ${collab.status}">${collab.status}</span>
+            <span class="agent-detail-collab-exchanges">${collab.exchangesCount} exchanges</span>
           </div>
         </div>
       `;
@@ -288,13 +319,20 @@ async function showAgentDetailModal(agent) {
 
   // Recent Activity Section
   if (details.lastActivity) {
-    html += `<div class="agent-detail-section" style="margin-bottom: var(--spacing-lg);">
-      <div class="agent-detail-section-title" style="font-size: 16px; font-weight: 600; margin-bottom: var(--spacing-sm); color: var(--text-primary);">🕐 Recent Activity</div>
-      <div class="agent-detail-item-meta" style="color: var(--text-secondary);">${formatTimeAgo(details.lastActivity)}</div>
-    </div>`;
+    html += `
+      <div class="agent-detail-section">
+        <div class="agent-detail-section-header ${agent}">
+          <span>🕐</span>
+          <span>Recent Activity</span>
+        </div>
+        <div style="color: var(--text-secondary); font-size: 13px; padding: var(--spacing-sm) 0;">
+          ${formatTimeAgo(details.lastActivity)}
+        </div>
+      </div>
+    `;
   }
 
-  html += '</div>';
+  html += '</div></div>';
   content.innerHTML = html;
 }
 
