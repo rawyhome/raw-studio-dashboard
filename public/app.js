@@ -113,6 +113,7 @@ async function loadView(view, force = false) {
   await renderAgentStatusPanel();
   
   try {
+    content.classList.add('view-enter');
     switch(view) {
       case 'dashboard':
         await renderDashboard(content);
@@ -127,8 +128,11 @@ async function loadView(view, force = false) {
         await renderAnalytics(content);
         break;
     }
+    // Remove animation class after it completes
+    setTimeout(() => content.classList.remove('view-enter'), 400);
     updateLastUpdated();
   } catch (err) {
+    content.classList.remove('view-enter');
     content.innerHTML = `<div class="error-state">Error loading ${view}: ${err.message}</div>`;
   }
 }
@@ -946,7 +950,7 @@ async function renderAgentStatusPanel() {
       }
       
       html += `
-        <div class="agent-status-card ${agent}">
+        <div class="agent-status-card" data-agent="${agent}">
           <div class="agent-status-indicator ${statusColor}"></div>
           <div class="agent-status-info">
             <span class="agent-status-name">${agentEmoji} ${agent.charAt(0).toUpperCase() + agent.slice(1)}</span>
