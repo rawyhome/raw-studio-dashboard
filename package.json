@@ -1,0 +1,17 @@
+{
+  "name": "ceo-dashboard",
+  "version": "1.0.0",
+  "description": "Raw Studio CEO Control Dashboard",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "keywords": ["dashboard", "raw-studio"],
+  "author": "Raw Studio",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "express": "^4.18.2",
+    "marked": "^12.0.0"
+  }
+}
