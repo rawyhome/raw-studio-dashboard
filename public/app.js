@@ -1,11 +1,13 @@
-// Raw Studio Mission Control — Main App
+// Raw Studio Mission Control - Main App
 
 const API_BASE = '';
 let currentFilter = 'all';
 let expandedItemId = null;
+let expandedAgentName = null;
 let timelineData = [];
 let agentsData = {};
 let inboxData = [];
+let agentDetailsData = {};
 
 // Incremental update tracking
 const lastKnownState = {
@@ -22,13 +24,83 @@ let inboxInterval;
 // Initialize app
 document.addEventListener('DOMContentLoaded', () => {
   initFilters();
+  initPanelState();
+  initInboxReadState();
   initPolling();
   loadAllData();
 });
 
 // ===========================================
-// FILTER HANDLING
+// PANEL COLLAPSE (localStorage)
 // ===========================================
+
+function initPanelState() {
+  const leftCollapsed = localStorage.getItem('dashboard-panel-left') === 'true';
+  const rightCollapsed = localStorage.getItem('dashboard-panel-right') === 'true';
+
+  if (leftCollapsed) {
+    document.getElementById('panel-agents').classList.add('collapsed');
+    document.getElementById('collapse-agents').textContent = '»';
+  }
+  if (rightCollapsed) {
+    document.getElementById('panel-inbox').classList.add('collapsed');
+    document.getElementById('collapse-inbox').textContent = '«';
+  }
+}
+
+function togglePanel(side) {
+  const panel = document.getElementById(`panel-${side}`);
+  const btn = document.getElementById(`collapse-${side}`);
+  const isCollapsed = panel.classList.toggle('collapsed');
+
+  if (side === 'agents') {
+    btn.textContent = isCollapsed ? '»' : '«';
+    localStorage.setItem('dashboard-panel-left', isCollapsed);
+  } else {
+    btn.textContent = isCollapsed ? '«' : '»';
+    localStorage.setItem('dashboard-panel-right', isCollapsed);
+  }
+}
+
+// ===========================================
+// INBOX READ STATE (localStorage)
+// ===========================================
+
+function initInboxReadState() {
+  // Read state is loaded per-item when rendering
+}
+
+function getReadItems() {
+  try {
+    return JSON.parse(localStorage.getItem('dashboard-inbox-read') || '[]');
+  } catch {
+    return [];
+  }
+}
+
+function markItemRead(itemId) {
+  const readItems = getReadItems();
+  if (!readItems.includes(itemId)) {
+    readItems.push(itemId);
+    localStorage.setItem('dashboard-inbox-read', JSON.stringify(readItems));
+  }
+}
+
+function markAllRead() {
+  const readItems = getReadItems();
+  inboxData.forEach(item => {
+    const itemId = item.id || item.itemId;
+    if (itemId && !readItems.includes(itemId)) {
+      readItems.push(itemId);
+    }
+  });
+  localStorage.setItem('dashboard-inbox-read', JSON.stringify(readItems));
+  renderInbox();
+}
+
+function isItemRead(itemId) {
+  return getReadItems().includes(itemId);
+}
 
 function initFilters() {
   document.querySelectorAll('.filter-btn').forEach(btn => {
@@ -48,10 +120,10 @@ function initFilters() {
 function initPolling() {
   // Timeline: every 30 seconds
   timelineInterval = setInterval(() => loadTimeline(false), 30000);
-  
+
   // Agents: every 15 seconds
   agentsInterval = setInterval(() => loadAgents(false), 15000);
-  
+
   // Inbox: every 30 seconds
   inboxInterval = setInterval(() => loadInbox(false), 30000);
 }
@@ -76,12 +148,12 @@ async function loadAgents(force = false) {
   try {
     const response = await fetch(`${API_BASE}/api/agent-status?_t=${Date.now()}`);
     const data = await response.json();
-    
+
     // Check if changed
     const dataHash = JSON.stringify(data);
     if (!force && lastKnownState.agents === dataHash) return;
     lastKnownState.agents = dataHash;
-    
+
     agentsData = data;
     renderAgents();
     updateSystemStatus(data);
@@ -94,30 +166,146 @@ function renderAgents() {
   const container = document.getElementById('agents-list');
   const agents = ['dev', 'scout', 'content', 'ops'];
   const agentEmojis = { dev: '💻', scout: '🔍', content: '✍️', ops: '🔧' };
-  
+
   let html = '';
-  
+
   for (const agent of agents) {
     const status = agentsData[agent] || { status: 'idle', lastActiveMinutes: null };
     const statusInfo = getStatusInfo(status.status);
     const collabInfo = getAgentCollabInfo(agent);
-    
+    const isExpanded = expandedAgentName === agent;
+
     html += `
-      <div class="agent-card" data-agent="${agent}">
-        <div class="agent-avatar ${agent}">${agentEmojis[agent]}</div>
-        <div class="agent-info">
-          <div class="agent-name">${agent}</div>
-          <div class="agent-status-row">
-            <span class="agent-status-badge ${statusInfo.class}">${statusInfo.label}</span>
+      <div class="agent-card ${isExpanded ? 'expanded' : ''}" data-agent="${agent}" onclick="toggleAgentCard('${agent}')">
+        <div class="agent-card-main">
+          <div class="agent-avatar ${agent}">${agentEmojis[agent]}</div>
+          <div class="agent-info">
+            <div class="agent-name">${agent}</div>
+            <div class="agent-status-row">
+              <span class="agent-status-badge ${statusInfo.class}">${statusInfo.label}</span>
+            </div>
+            ${collabInfo ? `<div class="agent-collab-info">${collabInfo}</div>` : ''}
+            <div class="agent-time">${formatLastActive(status.lastActiveMinutes)}</div>
           </div>
-          ${collabInfo ? `<div class="agent-collab-info">${collabInfo}</div>` : ''}
-          <div class="agent-time">${formatLastActive(status.lastActiveMinutes)}</div>
         </div>
+        ${isExpanded ? renderAgentDetail(agent) : ''}
       </div>
     `;
   }
-  
+
   container.innerHTML = html;
+}
+
+function renderAgentDetail(agent) {
+  const details = agentDetailsData[agent];
+  if (!details) {
+    return '<div class="agent-detail-inline"><div class="loading-state">Loading...</div></div>';
+  }
+
+  let html = '<div class="agent-detail-inline">';
+
+  // Tasks Section
+  html += '<div class="agent-detail-section">';
+  html += `<div class="agent-detail-section-title">📋 Tasks (${details.tasks.length})</div>`;
+  if (details.tasks.length === 0) {
+    html += '<div class="agent-detail-empty">No tasks assigned</div>';
+  } else {
+    html += '<div class="agent-detail-list">';
+    for (const task of details.tasks.slice(0, 5)) {
+      html += `
+        <div class="agent-detail-item">
+          <div class="agent-detail-item-title">${escapeHtml(task.title)}</div>
+          <div class="agent-detail-item-meta">
+            ${task.id}
+            <span class="agent-detail-item-status ${task.status}">${formatStatus(task.status)}</span>
+          </div>
+        </div>
+      `;
+    }
+    if (details.tasks.length > 5) {
+      html += `<div class="agent-detail-empty">+${details.tasks.length - 5} more tasks</div>`;
+    }
+    html += '</div>';
+  }
+  html += '</div>';
+
+  // Initiated Collabs Section
+  html += '<div class="agent-detail-section">';
+  html += `<div class="agent-detail-section-title">💬 Started (${details.collabs.initiated.length})</div>`;
+  if (details.collabs.initiated.length === 0) {
+    html += '<div class="agent-detail-empty">No collaborations started</div>';
+  } else {
+    html += '<div class="agent-detail-list">';
+    for (const collab of details.collabs.initiated.slice(0, 3)) {
+      html += `
+        <div class="agent-detail-item">
+          <div class="agent-detail-item-title">${escapeHtml(collab.topic)}</div>
+          <div class="agent-detail-item-meta">
+            → ${collab.tagged} • ${collab.status} • ${collab.exchangesCount} exchanges
+          </div>
+        </div>
+      `;
+    }
+    html += '</div>';
+  }
+  html += '</div>';
+
+  // Helped Collabs Section
+  html += '<div class="agent-detail-section">';
+  html += `<div class="agent-detail-section-title">🤝 Helped (${details.collabs.helped.length})</div>`;
+  if (details.collabs.helped.length === 0) {
+    html += '<div class="agent-detail-empty">No help given yet</div>';
+  } else {
+    html += '<div class="agent-detail-list">';
+    for (const collab of details.collabs.helped.slice(0, 3)) {
+      html += `
+        <div class="agent-detail-item">
+          <div class="agent-detail-item-title">${escapeHtml(collab.topic)}</div>
+          <div class="agent-detail-item-meta">
+            ← ${collab.initiator} • ${collab.status} • ${collab.exchangesCount} exchanges
+          </div>
+        </div>
+      `;
+    }
+    html += '</div>';
+  }
+  html += '</div>';
+
+  // Last Activity
+  if (details.lastActivity) {
+    html += `<div class="agent-detail-section">
+      <div class="agent-detail-section-title">🕐 Last Activity</div>
+      <div class="agent-detail-item-meta">${formatTimeAgo(details.lastActivity)}</div>
+    </div>`;
+  }
+
+  html += '</div>';
+  return html;
+}
+
+async function toggleAgentCard(agent) {
+  // If clicking already expanded card, collapse it
+  if (expandedAgentName === agent) {
+    expandedAgentName = null;
+    renderAgents();
+    return;
+  }
+
+  // Collapse any expanded card and expand new one (accordion style)
+  expandedAgentName = agent;
+  renderAgents();
+
+  // Fetch agent details if not already loaded
+  if (!agentDetailsData[agent]) {
+    try {
+      const response = await fetch(`${API_BASE}/api/agents/${agent}/details?_t=${Date.now()}`);
+      const data = await response.json();
+      agentDetailsData[agent] = data;
+      renderAgents(); // Re-render with details
+    } catch (err) {
+      console.error('Failed to load agent details:', err);
+    }
+  }
 }
 
 function getStatusInfo(status) {
@@ -148,7 +336,7 @@ function updateSystemStatus(agentData) {
   const working = Object.values(agentData).filter(a => a.status === 'working').length;
   const dot = document.getElementById('system-status-dot');
   const text = document.getElementById('system-status-text');
-  
+
   if (working > 0) {
     dot.className = 'status-dot green';
     text.textContent = `${working} Agent${working > 1 ? 's' : ''} Active`;
@@ -167,12 +355,12 @@ async function loadTimeline(force = false) {
     const url = `${API_BASE}/api/timeline?filter=${currentFilter}&_t=${Date.now()}`;
     const response = await fetch(url);
     const data = await response.json();
-    
+
     // Check if changed
     const dataHash = JSON.stringify(data.items);
     if (!force && lastKnownState.timeline === dataHash) return;
     lastKnownState.timeline = dataHash;
-    
+
     timelineData = data.items || [];
     renderTimeline();
   } catch (err) {
@@ -182,7 +370,7 @@ async function loadTimeline(force = false) {
 
 function renderTimeline() {
   const container = document.getElementById('timeline-list');
-  
+
   if (timelineData.length === 0) {
     container.innerHTML = `
       <div class="empty-state">
@@ -192,15 +380,15 @@ function renderTimeline() {
     `;
     return;
   }
-  
+
   let html = '';
-  
+
   for (const item of timelineData) {
     html += renderTimelineCard(item);
   }
-  
+
   container.innerHTML = html;
-  
+
   // Add click handlers
   document.querySelectorAll('.timeline-card').forEach(card => {
     card.addEventListener('click', () => {
@@ -213,7 +401,7 @@ function renderTimeline() {
 
 function renderTimelineCard(item) {
   const timeAgo = formatTimeAgo(item.timestamp);
-  
+
   switch (item.type) {
     case 'task':
       return renderTaskCard(item, timeAgo);
@@ -227,10 +415,10 @@ function renderTimelineCard(item) {
 }
 
 function renderTaskCard(task, timeAgo) {
-  const statusEmoji = task.status === 'done' ? '✓' : 
-                      task.status === 'needs-approval' ? '👁' : 
+  const statusEmoji = task.status === 'done' ? '✓' :
+                      task.status === 'needs-approval' ? '👁' :
                       task.status === 'in-progress' ? '▶' : '○';
-  
+
   return `
     <div class="timeline-card task" data-id="${task.id}" data-type="task">
       <div class="timeline-card-header">
@@ -249,9 +437,9 @@ function renderTaskCard(task, timeAgo) {
 
 function renderCollabCard(collab, timeAgo) {
   const statusClass = collab.status;
-  const statusEmoji = collab.status === 'open' ? '🟢' : 
+  const statusEmoji = collab.status === 'open' ? '🟢' :
                       collab.status === 'escalated' ? '⬆️' : '🔵';
-  
+
   return `
     <div class="timeline-card collab" data-id="${collab.id}" data-type="collab">
       <div class="timeline-card-header">
@@ -301,20 +489,20 @@ async function loadInbox(force = false) {
       fetch(`${API_BASE}/api/tasks?_t=${Date.now()}`),
       fetch(`${API_BASE}/api/collabs?status=escalated&_t=${Date.now()}`)
     ]);
-    
+
     const tasksData = await tasksRes.json();
     const collabsData = await collabsRes.json();
-    
+
     const needsAttention = [
       ...(tasksData.tasks || []).filter(t => t.status === 'needs-approval').map(t => ({ ...t, itemType: 'approval' })),
       ...(collabsData.collabs || []).map(c => ({ ...c, itemType: 'escalated' }))
     ];
-    
+
     // Check if changed
     const dataHash = JSON.stringify(needsAttention);
     if (!force && lastKnownState.inbox === dataHash) return;
     lastKnownState.inbox = dataHash;
-    
+
     inboxData = needsAttention;
     renderInbox();
   } catch (err) {
@@ -325,16 +513,24 @@ async function loadInbox(force = false) {
 function renderInbox() {
   const container = document.getElementById('inbox-content');
   const countEl = document.getElementById('inbox-count');
-  
-  countEl.textContent = inboxData.length;
-  countEl.style.display = inboxData.length > 0 ? 'inline-flex' : 'none';
-  
+  const readBtn = document.getElementById('read-all-btn');
+
+  // Count unread items
+  const readItems = getReadItems();
+  const unreadCount = inboxData.filter(item => !readItems.includes(item.id)).length;
+
+  countEl.textContent = unreadCount;
+  countEl.style.display = unreadCount > 0 ? 'inline-flex' : 'none';
+
+  // Show/hide read all button based on having items
+  readBtn.style.display = inboxData.length > 0 ? 'inline-flex' : 'none';
+
   if (inboxData.length === 0) {
     container.innerHTML = `
       <div class="inbox-empty">
         Nothing needs your attention 👍
       </div>
-      
+
       <div class="quick-actions">
         <div class="quick-actions-title">Quick Actions</div>
         <button class="btn btn-primary" onclick="showNewTaskModal()" style="width: 100%; margin-bottom: var(--spacing-sm);">
@@ -347,19 +543,20 @@ function renderInbox() {
     `;
     return;
   }
-  
+
   let html = '<div class="inbox-section">';
-  
+
   for (const item of inboxData) {
+    const isRead = isItemRead(item.id);
     if (item.itemType === 'approval') {
-      html += renderApprovalItem(item);
+      html += renderApprovalItem(item, isRead);
     } else {
-      html += renderEscalatedItem(item);
+      html += renderEscalatedItem(item, isRead);
     }
   }
-  
+
   html += '</div>';
-  
+
   html += `
     <div class="quick-actions">
       <div class="quick-actions-title">Quick Actions</div>
@@ -368,13 +565,25 @@ function renderInbox() {
       </button>
     </div>
   `;
-  
+
   container.innerHTML = html;
+
+  // Add click handlers to mark items as read when clicked
+  document.querySelectorAll('.inbox-item').forEach(item => {
+    item.addEventListener('click', () => {
+      const itemId = item.dataset.id;
+      if (itemId) {
+        markItemRead(itemId);
+        item.classList.add('read');
+        renderInbox(); // Update counts
+      }
+    });
+  });
 }
 
-function renderApprovalItem(task) {
+function renderApprovalItem(task, isRead = false) {
   return `
-    <div class="inbox-item needs-approval" data-id="${task.id}" data-type="task">
+    <div class="inbox-item needs-approval ${isRead ? 'read' : ''}" data-id="${task.id}" data-type="task">
       <div class="inbox-item-header">
         <span class="inbox-item-type approval">Needs Approval</span>
         <span class="inbox-item-time">${formatTimeAgo(task.lastUpdated || task.created)}</span>
@@ -389,9 +598,9 @@ function renderApprovalItem(task) {
   `;
 }
 
-function renderEscalatedItem(collab) {
+function renderEscalatedItem(collab, isRead = false) {
   return `
-    <div class="inbox-item escalated" data-id="${collab.id}" data-type="collab">
+    <div class="inbox-item escalated ${isRead ? 'read' : ''}" data-id="${collab.id}" data-type="collab">
       <div class="inbox-item-header">
         <span class="inbox-item-type">Escalated</span>
         <span class="inbox-item-time">${formatTimeAgo(collab.lastActivity || collab.created)}</span>
@@ -415,13 +624,13 @@ async function expandItem(id, type) {
   expandedItemId = id;
   const overlay = document.getElementById('expanded-overlay');
   const content = document.getElementById('expanded-content');
-  
+
   overlay.style.display = 'flex';
   content.innerHTML = '<div class="loading-state">Loading...</div>';
-  
+
   try {
     let html = '';
-    
+
     if (type === 'task') {
       html = await loadTaskDetail(id);
     } else if (type === 'collab') {
@@ -429,7 +638,7 @@ async function expandItem(id, type) {
     } else if (type === 'standup') {
       html = await loadStandupDetail(id);
     }
-    
+
     content.innerHTML = html;
   } catch (err) {
     content.innerHTML = `<div class="error-state">Error loading: ${err.message}</div>`;
@@ -445,9 +654,9 @@ async function loadTaskDetail(taskId) {
   const response = await fetch(`${API_BASE}/api/tasks?_t=${Date.now()}`);
   const data = await response.json();
   const task = data.tasks.find(t => t.id === taskId);
-  
+
   if (!task) throw new Error('Task not found');
-  
+
   return `
     <div class="expanded-header">
       <span class="timeline-card-type task">📋 Task</span>
@@ -504,7 +713,7 @@ function renderTaskActions(task) {
 async function loadCollabDetail(collabId) {
   const response = await fetch(`${API_BASE}/api/collabs/${collabId}?_t=${Date.now()}`);
   const collab = await response.json();
-  
+
   let html = `
     <div class="expanded-header">
       <span class="timeline-card-type collab">💬 Collaboration</span>
@@ -512,8 +721,8 @@ async function loadCollabDetail(collabId) {
       <div style="margin-top: var(--spacing-sm);">
         <span class="card-badge ${collab.status}">${collab.status}</span>
         <span style="color: var(--text-secondary); margin-left: var(--spacing-sm);">
-          ${getAgentEmoji(collab.initiator)} ${collab.initiator} 
-          <span style="color: var(--text-muted);">→</span> 
+          ${getAgentEmoji(collab.initiator)} ${collab.initiator}
+          <span style="color: var(--text-muted);">→</span>
           ${getAgentEmoji(collab.tagged)} ${collab.tagged}
         </span>
       </div>
@@ -521,7 +730,7 @@ async function loadCollabDetail(collabId) {
     <div class="expanded-body">
       <div class="exchange-container">
   `;
-  
+
   let currentRound = 0;
   for (const exchange of collab.exchanges || []) {
     if (exchange.round !== currentRound) {
@@ -532,7 +741,7 @@ async function loadCollabDetail(collabId) {
         </div>
       `;
     }
-    
+
     const isInitiator = exchange.from === collab.initiator;
     html += `
       <div class="exchange-bubble ${isInitiator ? 'left' : 'right'}">
@@ -544,9 +753,9 @@ async function loadCollabDetail(collabId) {
       </div>
     `;
   }
-  
+
   html += '</div></div>';
-  
+
   if (collab.status === 'open' || collab.status === 'escalated') {
     html += `
       <div class="expanded-footer" style="margin-top: var(--spacing-lg); display: flex; gap: var(--spacing-sm);">
@@ -554,14 +763,14 @@ async function loadCollabDetail(collabId) {
       </div>
     `;
   }
-  
+
   return html;
 }
 
 async function loadStandupDetail(date) {
   const response = await fetch(`${API_BASE}/api/meetings/${date}?_t=${Date.now()}`);
   const meeting = await response.json();
-  
+
   let html = `
     <div class="expanded-header">
       <span class="timeline-card-type standup">🤝 Daily Standup</span>
@@ -572,7 +781,7 @@ async function loadStandupDetail(date) {
     </div>
     <div class="expanded-body">
   `;
-  
+
   if (meeting.turns) {
     html += '<div style="margin-bottom: var(--spacing-lg);">';
     for (const turn of meeting.turns) {
@@ -591,7 +800,7 @@ async function loadStandupDetail(date) {
     }
     html += '</div>';
   }
-  
+
   if (meeting.actionItems?.length > 0) {
     html += `
       <div class="transcript-actions">
@@ -608,7 +817,7 @@ async function loadStandupDetail(date) {
       </div>
     `;
   }
-  
+
   html += '</div>';
   return html;
 }
@@ -624,7 +833,7 @@ async function updateTaskStatus(taskId, status) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status })
     });
-    
+
     if (response.ok) {
       // Clear caches and refresh
       lastKnownState.timeline = null;
@@ -646,7 +855,7 @@ async function resolveCollab(collabId) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status: 'resolved', resolution: 'resolved_by_user' })
     });
-    
+
     if (response.ok) {
       lastKnownState.timeline = null;
       lastKnownState.inbox = null;
@@ -676,21 +885,21 @@ async function submitNewTask(event) {
   event.preventDefault();
   const form = event.target;
   const formData = new FormData(form);
-  
+
   const taskData = {
     title: formData.get('title'),
     assignee: formData.get('assignee'),
     description: formData.get('description'),
     priority: 'medium'
   };
-  
+
   try {
     const response = await fetch(`${API_BASE}/api/tasks`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(taskData)
     });
-    
+
     if (response.ok) {
       closeNewTaskModal();
       form.reset();
@@ -750,7 +959,7 @@ function formatTimeAgo(isoStr) {
   const diffMins = Math.floor(diffMs / 60000);
   const diffHours = Math.floor(diffMs / 3600000);
   const diffDays = Math.floor(diffMs / 86400000);
-  
+
   if (diffMins < 1) return 'Just now';
   if (diffMins < 60) return `${diffMins}m ago`;
   if (diffHours < 24) return `${diffHours}h ago`;

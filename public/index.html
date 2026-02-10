@@ -30,6 +30,7 @@
       <aside class="panel panel-agents" id="panel-agents">
         <div class="panel-header">
           <h2>Agents</h2>
+          <button class="panel-collapse-btn" id="collapse-agents" onclick="togglePanel('agents')" title="Collapse panel">«</button>
         </div>
         <div class="panel-content" id="agents-list">
           <!-- Agent cards rendered here -->
@@ -55,13 +56,27 @@
       <!-- Right Panel: CEO Inbox -->
       <aside class="panel panel-inbox" id="panel-inbox">
         <div class="panel-header">
-          <h2>Your Inbox</h2>
-          <span class="inbox-badge" id="inbox-count">0</span>
+          <div class="panel-header-left">
+            <button class="panel-collapse-btn" id="collapse-inbox" onclick="togglePanel('inbox')" title="Collapse panel">»</button>
+            <h2>Your Inbox</h2>
+          </div>
+          <div class="panel-header-right">
+            <button class="btn-read-all" id="read-all-btn" onclick="markAllRead()">Read all</button>
+            <span class="inbox-badge" id="inbox-count">0</span>
+          </div>
         </div>
         <div class="panel-content" id="inbox-content">
           <!-- Inbox items rendered here -->
         </div>
       </aside>
+    </div>
+  </div>
+
+  <!-- Expanded Agent Detail (inline accordion) -->
+  <div class="agent-detail-overlay" id="agent-detail-overlay" style="display: none;">
+    <div class="agent-detail-card" id="agent-detail-card">
+      <button class="agent-detail-close" onclick="closeAgentDetail()">×</button>
+      <div class="agent-detail-content" id="agent-detail-content"></div>
     </div>
   </div>
 

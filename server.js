@@ -20,7 +20,8 @@ const COLLABS_DIR = path.join(WORKSPACE_ROOT, 'collabs');
 const AGENT_WORKSPACES = {
   dev: '/Users/rawy/.openclaw/workspace-dev',
   scout: '/Users/rawy/.openclaw/workspace-scout',
-  content: '/Users/rawy/.openclaw/workspace-content'
+  content: '/Users/rawy/.openclaw/workspace-content',
+  ops: '/Users/rawy/.openclaw/workspace-ops'
 };
 
 // Session paths for Team Chat
@@ -104,6 +105,119 @@ app.get('/api/agent-status', (req, res) => {
     res.json(statuses);
   } catch (err) {
     res.status(500).json({ error: 'Failed to load agent status', details: err.message });
+  }
+});
+
+// API: Get detailed agent information (for expanded card view)
+app.get('/api/agents/:name/details', (req, res) => {
+  try {
+    const agentName = req.params.name;
+    
+    // Validate agent name
+    if (!AGENT_WORKSPACES[agentName]) {
+      return res.status(404).json({ error: 'Agent not found' });
+    }
+    
+    const result = {
+      agent: agentName,
+      tasks: [],
+      collabs: {
+        initiated: [],
+        helped: []
+      },
+      lastActivity: null
+    };
+    
+    // Load all tasks for this agent
+    try {
+      const tasksPath = path.join(WORKSPACE_ROOT, 'tasks.json');
+      if (fs.existsSync(tasksPath)) {
+        const tasksData = JSON.parse(fs.readFileSync(tasksPath, 'utf8'));
+        result.tasks = (tasksData.tasks || [])
+          .filter(t => t.assignee === agentName)
+          .sort((a, b) => new Date(b.created || 0) - new Date(a.created || 0));
+      }
+    } catch (e) {
+      console.error('Error loading tasks for agent details:', e);
+    }
+    
+    // Load collaborations
+    try {
+      if (fs.existsSync(COLLABS_DIR)) {
+        const files = fs.readdirSync(COLLABS_DIR)
+          .filter(f => f.endsWith('.json') && f.startsWith('collab-'));
+        
+        for (const file of files) {
+          try {
+            const content = fs.readFileSync(path.join(COLLABS_DIR, file), 'utf8');
+            const collab = JSON.parse(content);
+            
+            // Check if this agent is the initiator
+            if (collab.initiator === agentName) {
+              result.collabs.initiated.push({
+                id: collab.id,
+                topic: collab.topic,
+                status: collab.status,
+                tagged: collab.tagged,
+                created: collab.created,
+                exchangesCount: collab.exchanges ? collab.exchanges.length : 0
+              });
+            }
+            
+            // Check if this agent was tagged/helped (the responder)
+            if (collab.tagged === agentName) {
+              result.collabs.helped.push({
+                id: collab.id,
+                topic: collab.topic,
+                status: collab.status,
+                initiator: collab.initiator,
+                created: collab.created,
+                exchangesCount: collab.exchanges ? collab.exchanges.length : 0
+              });
+            }
+          } catch (e) {
+            // Skip problematic files
+          }
+        }
+        
+        // Sort by created date
+        result.collabs.initiated.sort((a, b) => new Date(b.created) - new Date(a.created));
+        result.collabs.helped.sort((a, b) => new Date(b.created) - new Date(a.created));
+      }
+    } catch (e) {
+      console.error('Error loading collabs for agent details:', e);
+    }
+    
+    // Get last activity from memory files
+    try {
+      const workspacePath = AGENT_WORKSPACES[agentName];
+      const memoryPath = path.join(workspacePath, 'memory');
+      
+      if (fs.existsSync(memoryPath)) {
+        const files = fs.readdirSync(memoryPath)
+          .filter(f => f.endsWith('.md'))
+          .map(f => {
+            try {
+              const stats = fs.statSync(path.join(memoryPath, f));
+              return { file: f, mtime: stats.mtime };
+            } catch (e) {
+              return null;
+            }
+          })
+          .filter(f => f !== null)
+          .sort((a, b) => b.mtime - a.mtime);
+        
+        if (files.length > 0) {
+          result.lastActivity = files[0].mtime.toISOString();
+        }
+      }
+    } catch (e) {
+      console.error('Error loading memory for agent details:', e);
+    }
+    
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to load agent details', details: err.message });
   }
 });
 
