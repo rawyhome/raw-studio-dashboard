@@ -29,7 +29,182 @@ const SESSION_PATHS = {
   main: '/Users/rawy/.openclaw/agents/main/sessions'
 };
 
+// Agent session paths for status monitoring
+const AGENT_SESSION_PATHS = {
+  dev: '/Users/rawy/.openclaw/agents/dev/sessions',
+  scout: '/Users/rawy/.openclaw/agents/scout/sessions',
+  content: '/Users/rawy/.openclaw/agents/content/sessions'
+};
+
+// API: Get agent status (live status panel)
+app.get('/api/agent-status', (req, res) => {
+  try {
+    const FIVE_MINUTES = 5 * 60 * 1000; // 5 minutes in milliseconds
+    const now = Date.now();
+    const statuses = {};
+    
+    for (const [agent, sessionsPath] of Object.entries(AGENT_SESSION_PATHS)) {
+      let status = 'idle';
+      let lastActive = null;
+      let lastActiveMinutes = null;
+      
+      try {
+        if (fs.existsSync(sessionsPath)) {
+          const files = fs.readdirSync(sessionsPath)
+            .filter(f => f.endsWith('.jsonl') && !f.includes('.lock') && !f.includes('.deleted'));
+          
+          let mostRecentMtime = 0;
+          
+          for (const file of files) {
+            const filePath = path.join(sessionsPath, file);
+            try {
+              const stats = fs.statSync(filePath);
+              if (stats.mtimeMs > mostRecentMtime) {
+                mostRecentMtime = stats.mtimeMs;
+              }
+            } catch (e) {
+              // Skip problematic files
+            }
+          }
+          
+          if (mostRecentMtime > 0) {
+            const timeSinceLastActivity = now - mostRecentMtime;
+            lastActive = new Date(mostRecentMtime).toISOString();
+            lastActiveMinutes = Math.floor(timeSinceLastActivity / 60000);
+            
+            // If modified in last 5 minutes, agent is working
+            if (timeSinceLastActivity < FIVE_MINUTES) {
+              status = 'working';
+            }
+          }
+        }
+      } catch (e) {
+        status = 'error';
+      }
+      
+      statuses[agent] = {
+        status, // 'idle', 'working', 'error'
+        lastActive,
+        lastActiveMinutes: lastActiveMinutes !== null ? lastActiveMinutes : null
+      };
+    }
+    
+    res.json(statuses);
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to load agent status', details: err.message });
+  }
+});
+
 app.use(express.static('public'));
+
+// Parse JSON bodies for POST/PATCH
+app.use(express.json());
+
+// API: Get agent performance stats
+app.get('/api/agent-stats', (req, res) => {
+  try {
+    const stats = {};
+    
+    for (const [agent, sessionsPath] of Object.entries(AGENT_SESSION_PATHS)) {
+      let tasksCompleted = 0;
+      let totalRuntime = 0;
+      let runtimeCount = 0;
+      let successfulSessions = 0;
+      let totalSessions = 0;
+      
+      try {
+        if (fs.existsSync(sessionsPath)) {
+          const files = fs.readdirSync(sessionsPath)
+            .filter(f => f.endsWith('.jsonl') && !f.includes('.lock') && !f.includes('.deleted'));
+          
+          tasksCompleted = files.length;
+          
+          for (const file of files) {
+            const filePath = path.join(sessionsPath, file);
+            try {
+              const content = fs.readFileSync(filePath, 'utf8');
+              const lines = content.split('\n').filter(l => l.trim());
+              
+              let firstTimestamp = null;
+              let lastTimestamp = null;
+              let hasAssistantMessage = false;
+              
+              for (const line of lines) {
+                try {
+                  const entry = JSON.parse(line);
+                  
+                  if (entry.type === 'message' && entry.message) {
+                    const msg = entry.message;
+                    const entryTime = entry.timestamp ? new Date(entry.timestamp).getTime() : null;
+                    
+                    // Track first and last timestamps
+                    if (entryTime) {
+                      if (!firstTimestamp || entryTime < firstTimestamp) {
+                        firstTimestamp = entryTime;
+                      }
+                      if (!lastTimestamp || entryTime > lastTimestamp) {
+                        lastTimestamp = entryTime;
+                      }
+                    }
+                    
+                    // Check for assistant message (indicates success)
+                    if (msg.role === 'assistant') {
+                      hasAssistantMessage = true;
+                    }
+                  }
+                } catch (e) {
+                  // Skip malformed lines
+                }
+              }
+              
+              // Calculate runtime
+              if (firstTimestamp && lastTimestamp && lastTimestamp > firstTimestamp) {
+                const runtime = (lastTimestamp - firstTimestamp) / 1000; // in seconds
+                totalRuntime += runtime;
+                runtimeCount++;
+              }
+              
+              totalSessions++;
+              if (hasAssistantMessage) {
+                successfulSessions++;
+              }
+            } catch (e) {
+              // Skip problematic files
+            }
+          }
+        }
+      } catch (e) {
+        // Agent directory doesn't exist
+      }
+      
+      // Calculate metrics
+      const avgRuntime = runtimeCount > 0 ? Math.round(totalRuntime / runtimeCount) : 0;
+      const successRate = totalSessions > 0 ? Math.round((successfulSessions / totalSessions) * 100) : 0;
+      
+      // Calculate score (0-100)
+      // Weighted formula: 40% tasks completed (normalized), 30% success rate, 30% efficiency (inverse of avg runtime)
+      let score = 0;
+      if (totalSessions > 0) {
+        const tasksScore = Math.min(tasksCompleted * 10, 100) * 0.4; // 40% weight, cap at 100
+        const successScore = successRate * 0.3; // 30% weight
+        const efficiencyScore = avgRuntime > 0 ? Math.max(0, Math.min(100, (300 - avgRuntime) / 3)) * 0.3 : 50; // 30% weight, assume 5 min is ideal
+        score = Math.round(tasksScore + successScore + efficiencyScore);
+      }
+      
+      stats[agent] = {
+        tasksCompleted,
+        avgRuntime, // in seconds
+        successRate, // percentage
+        score, // 0-100
+        totalSessions
+      };
+    }
+    
+    res.json(stats);
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to load agent stats', details: err.message });
+  }
+});
 
 // API: Get tasks
 app.get('/api/tasks', (req, res) => {
@@ -40,6 +215,83 @@ app.get('/api/tasks', (req, res) => {
     res.json(tasks);
   } catch (err) {
     res.status(500).json({ error: 'Failed to load tasks', details: err.message });
+  }
+});
+
+// API: Create new task
+app.post('/api/tasks', (req, res) => {
+  try {
+    const tasksPath = path.join(WORKSPACE_ROOT, 'tasks.json');
+    const data = fs.readFileSync(tasksPath, 'utf8');
+    const tasksData = JSON.parse(data);
+    
+    const { title, description, assignee, priority } = req.body;
+    
+    if (!title || !assignee || !priority) {
+      return res.status(400).json({ error: 'Missing required fields: title, assignee, priority' });
+    }
+    
+    // Generate new task ID
+    const maxId = tasksData.tasks.reduce((max, t) => {
+      const num = parseInt(t.id.replace('TASK-', ''));
+      return Math.max(max, num);
+    }, 0);
+    const newId = `TASK-${String(maxId + 1).padStart(3, '0')}`;
+    
+    const newTask = {
+      id: newId,
+      title,
+      description: description || '',
+      assignee,
+      priority,
+      status: 'queued',
+      created: new Date().toISOString().split('T')[0],
+      deadline: null,
+      result: null,
+      approvalNeeded: false
+    };
+    
+    tasksData.tasks.push(newTask);
+    tasksData.lastUpdated = new Date().toISOString();
+    tasksData.updatedBy = 'dashboard';
+    
+    fs.writeFileSync(tasksPath, JSON.stringify(tasksData, null, 2));
+    
+    res.status(201).json({ success: true, task: newTask });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to create task', details: err.message });
+  }
+});
+
+// API: Update task status
+app.patch('/api/tasks/:id', (req, res) => {
+  try {
+    const tasksPath = path.join(WORKSPACE_ROOT, 'tasks.json');
+    const data = fs.readFileSync(tasksPath, 'utf8');
+    const tasksData = JSON.parse(data);
+    
+    const { status } = req.body;
+    const taskId = req.params.id;
+    
+    if (!status) {
+      return res.status(400).json({ error: 'Missing required field: status' });
+    }
+    
+    const taskIndex = tasksData.tasks.findIndex(t => t.id === taskId);
+    if (taskIndex === -1) {
+      return res.status(404).json({ error: 'Task not found' });
+    }
+    
+    tasksData.tasks[taskIndex].status = status;
+    tasksData.tasks[taskIndex].lastUpdated = new Date().toISOString();
+    tasksData.lastUpdated = new Date().toISOString();
+    tasksData.updatedBy = 'dashboard';
+    
+    fs.writeFileSync(tasksPath, JSON.stringify(tasksData, null, 2));
+    
+    res.json({ success: true, task: tasksData.tasks[taskIndex] });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to update task', details: err.message });
   }
 });
 

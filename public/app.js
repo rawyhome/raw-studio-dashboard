@@ -69,6 +69,9 @@ async function loadView(view, force = false) {
     content.innerHTML = '<div class="loading"><span class="spinner">⟳</span> Loading...</div>';
   }
   
+  // Load agent status panel (for all views)
+  await renderAgentStatusPanel();
+  
   try {
     switch(view) {
       case 'tasks':
@@ -117,6 +120,14 @@ async function renderTasks(container) {
   document.getElementById('approval-count').style.display = approvals.length ? 'inline-block' : 'none';
   
   let html = '';
+  
+  // Add "New Task" button
+  html += `
+    <div class="task-actions">
+      <button class="btn btn-primary" onclick="showNewTaskModal()">+ New Task</button>
+    </div>
+  `;
+  
   const assigneeOrder = ['dev', 'scout', 'content', 'rawy', 'marco', 'unassigned'];
   
   assigneeOrder.forEach(assignee => {
@@ -130,7 +141,7 @@ async function renderTasks(container) {
           <span class="count">${tasks.length}</span>
         </h3>
         <div class="task-grid">
-          ${tasks.map(task => renderTaskCard(task)).join('')}
+          ${tasks.map(task => renderTaskCard(task, data.statusOptions)).join('')}
         </div>
       </div>
     `;
@@ -139,12 +150,24 @@ async function renderTasks(container) {
   container.innerHTML = html;
 }
 
-function renderTaskCard(task) {
+function renderTaskCard(task, statusOptions) {
   const priorityClass = task.priority || 'medium';
   const statusClass = task.status.replace(/\s+/g, '-');
   
+  // Status change buttons
+  const statusButtons = [];
+  if (task.status !== 'in-progress') {
+    statusButtons.push(`<button class="btn-status btn-start" onclick="updateTaskStatus('${task.id}', 'in-progress')">▶ Start</button>`);
+  }
+  if (task.status !== 'done') {
+    statusButtons.push(`<button class="btn-status btn-done" onclick="updateTaskStatus('${task.id}', 'done')">✓ Done</button>`);
+  }
+  if (task.status !== 'needs-approval') {
+    statusButtons.push(`<button class="btn-status btn-approval" onclick="updateTaskStatus('${task.id}', 'needs-approval')">👁 Needs Approval</button>`);
+  }
+  
   return `
-    <div class="task-card">
+    <div class="task-card" data-task-id="${task.id}">
       <div class="task-header">
         <span class="task-id">${task.id}</span>
         <span class="task-priority ${priorityClass}">${task.priority}</span>
@@ -156,25 +179,83 @@ function renderTaskCard(task) {
         ${task.created ? `<span class="task-meta-item">🕐 ${formatDate(task.created)}</span>` : ''}
       </div>
       ${task.description ? `<p class="task-description">${escapeHtml(task.description)}</p>` : ''}
+      <div class="task-actions-row">
+        ${statusButtons.join('')}
+      </div>
     </div>
   `;
 }
 
 // Agent Activity
 async function renderActivity(container) {
-  const response = await fetch(`${API_BASE}/api/agent-activity?_t=${Date.now()}`);
-  const activities = await response.json();
+  // Fetch both agent activity and stats
+  const [activityResponse, statsResponse] = await Promise.all([
+    fetch(`${API_BASE}/api/agent-activity?_t=${Date.now()}`),
+    fetch(`${API_BASE}/api/agent-stats?_t=${Date.now()}`)
+  ]);
   
+  const activities = await activityResponse.json();
+  const stats = await statsResponse.json();
+  
+  let html = '';
+  
+  // Render Agent Stats Cards
+  html += '<div class="agent-stats-section">';
+  html += '<h3 class="task-section-title">📊 Agent Performance</h3>';
+  html += '<div class="agent-stats-grid">';
+  
+  const agents = ['dev', 'scout', 'content'];
+  agents.forEach(agent => {
+    const agentStats = stats[agent] || { tasksCompleted: 0, avgRuntime: 0, successRate: 0, score: 0 };
+    const scoreColor = agentStats.score >= 80 ? 'green' : agentStats.score >= 50 ? 'yellow' : 'red';
+    const agentColor = getAgentColor(agent);
+    
+    html += `
+      <div class="agent-stats-card ${agent}">
+        <div class="agent-stats-header">
+          <span class="agent-stats-emoji">${getAgentEmoji(agent)}</span>
+          <span class="agent-stats-name">${agent.charAt(0).toUpperCase() + agent.slice(1)}</span>
+        </div>
+        <div class="agent-stats-score ${scoreColor}">
+          <span class="score-value">${agentStats.score}</span>
+          <span class="score-label">Score</span>
+        </div>
+        <div class="agent-stats-bar">
+          <div class="progress-bar">
+            <div class="progress-fill ${scoreColor}" style="width: ${agentStats.score}%"></div>
+          </div>
+        </div>
+        <div class="agent-stats-details">
+          <div class="stat-item">
+            <span class="stat-value">${agentStats.tasksCompleted}</span>
+            <span class="stat-label">Tasks</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-value">${formatDuration(agentStats.avgRuntime)}</span>
+            <span class="stat-label">Avg Time</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-value">${agentStats.successRate}%</span>
+            <span class="stat-label">Success</span>
+          </div>
+        </div>
+      </div>
+    `;
+  });
+  
+  html += '</div></div>';
+  
+  // Render Activity Timeline
   if (activities.length === 0) {
-    container.innerHTML = renderEmptyState('No activity logs found', '🤖');
-    return;
+    html += renderEmptyState('No activity logs found', '🤖');
+  } else {
+    html += '<h3 class="task-section-title">📝 Recent Activity</h3>';
+    html += '<div class="activity-timeline">';
+    html += activities.map(activity => renderActivityItem(activity)).join('');
+    html += '</div>';
   }
   
-  container.innerHTML = `
-    <div class="activity-timeline">
-      ${activities.map(activity => renderActivityItem(activity)).join('')}
-    </div>
-  `;
+  container.innerHTML = html;
 }
 
 function renderActivityItem(activity) {
@@ -220,23 +301,52 @@ async function renderApprovals(container) {
   
   const approvals = data.tasks.filter(t => t.status === 'needs-approval');
   
+  // Update badge count in sidebar
+  document.getElementById('approval-count').textContent = approvals.length;
+  document.getElementById('approval-count').style.display = approvals.length ? 'inline-block' : 'none';
+  
   if (approvals.length === 0) {
     container.innerHTML = renderEmptyState('No items waiting for approval', '✅');
-    document.getElementById('approval-count').style.display = 'none';
     return;
   }
   
-  document.getElementById('approval-count').textContent = approvals.length;
-  document.getElementById('approval-count').style.display = 'inline-block';
+  let html = '';
   
-  container.innerHTML = `
+  html += `
     <div class="task-section">
       <h3 class="task-section-title">
         🚨 Needs Your Approval
         <span class="count">${approvals.length}</span>
       </h3>
       <div class="task-grid">
-        ${approvals.map(task => renderTaskCard(task)).join('')}
+        ${approvals.map(task => renderApprovalCard(task)).join('')}
+      </div>
+    </div>
+  `;
+  
+  container.innerHTML = html;
+}
+
+function renderApprovalCard(task) {
+  const priorityClass = task.priority || 'medium';
+  
+  return `
+    <div class="task-card approval-card" data-task-id="${task.id}">
+      <div class="task-header">
+        <span class="task-id">${task.id}</span>
+        <span class="task-priority ${priorityClass}">${task.priority}</span>
+      </div>
+      <h4 class="task-title">${escapeHtml(task.title)}</h4>
+      <span class="task-status needs-approval">Needs Approval</span>
+      <div class="task-meta">
+        ${task.assignee ? `<span class="task-meta-item">👤 ${task.assignee}</span>` : ''}
+        ${task.created ? `<span class="task-meta-item">🕐 ${formatDate(task.created)}</span>` : ''}
+      </div>
+      ${task.description ? `<p class="task-description">${escapeHtml(task.description)}</p>` : ''}
+      <div class="approval-actions">
+        <button class="btn-approve" onclick="updateTaskStatus('${task.id}', 'approved')">✅ Approve</button>
+        <button class="btn-reject" onclick="updateTaskStatus('${task.id}', 'rejected')">❌ Reject</button>
+        <button class="btn-revise" onclick="updateTaskStatus('${task.id}', 'queued')">✏️ Revise</button>
       </div>
     </div>
   `;
@@ -385,6 +495,13 @@ function formatTime(isoStr) {
     minute: '2-digit'
   });
 }
+
+function formatDuration(seconds) {
+  if (seconds < 60) return `${seconds}s`;
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}m`;
+  return `${Math.floor(seconds / 3600)}h ${Math.floor((seconds % 3600) / 60)}m`;
+}
+
 function getAgentEmoji(agent) {
   const emojis = {
     dev: '💻',
@@ -489,4 +606,179 @@ function resetCountdown() {
     countdownEl.textContent = countdownValue;
   }
   console.log('[Auto-refresh] Countdown reset to 60s');
+}
+
+// Render Agent Status Panel (top of every page)
+async function renderAgentStatusPanel() {
+  try {
+    const response = await fetch(`${API_BASE}/api/agent-status?_t=${Date.now()}`);
+    const statuses = await response.json();
+    
+    // Remove existing panel if any
+    const existingPanel = document.getElementById('agent-status-panel');
+    if (existingPanel) existingPanel.remove();
+    
+    const panel = document.createElement('div');
+    panel.id = 'agent-status-panel';
+    panel.className = 'agent-status-panel';
+    
+    let html = '<div class="agent-status-cards">';
+    
+    const agents = ['dev', 'scout', 'content'];
+    agents.forEach(agent => {
+      const status = statuses[agent] || { status: 'error', lastActiveMinutes: null };
+      const statusColor = status.status === 'working' ? 'yellow' : status.status === 'error' ? 'red' : 'green';
+      const agentEmoji = getAgentEmoji(agent);
+      
+      let lastActiveText = 'Never';
+      if (status.lastActiveMinutes !== null) {
+        if (status.lastActiveMinutes < 1) {
+          lastActiveText = 'Just now';
+        } else if (status.lastActiveMinutes < 60) {
+          lastActiveText = `${status.lastActiveMinutes}m ago`;
+        } else {
+          const hours = Math.floor(status.lastActiveMinutes / 60);
+          lastActiveText = `${hours}h ago`;
+        }
+      }
+      
+      html += `
+        <div class="agent-status-card ${agent}">
+          <div class="agent-status-indicator ${statusColor}"></div>
+          <div class="agent-status-info">
+            <span class="agent-status-name">${agentEmoji} ${agent.charAt(0).toUpperCase() + agent.slice(1)}</span>
+            <span class="agent-status-text">${status.status}</span>
+            <span class="agent-status-time">Last active: ${lastActiveText}</span>
+          </div>
+        </div>
+      `;
+    });
+    
+    html += '</div>';
+    panel.innerHTML = html;
+    
+    // Insert after header, before main content
+    const main = document.querySelector('.main-content');
+    if (main && main.parentNode) {
+      main.parentNode.insertBefore(panel, main);
+    }
+  } catch (err) {
+    console.error('Failed to load agent status:', err);
+  }
+}
+
+// Update task status
+async function updateTaskStatus(taskId, status) {
+  try {
+    const response = await fetch(`${API_BASE}/api/tasks/${taskId}`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ status })
+    });
+    
+    if (response.ok) {
+      // Refresh the current view
+      loadView(currentView, true);
+    } else {
+      const error = await response.json();
+      alert(`Error: ${error.error}`);
+    }
+  } catch (err) {
+    alert(`Error updating task: ${err.message}`);
+  }
+}
+
+// Show New Task Modal
+function showNewTaskModal() {
+  // Remove existing modal if any
+  const existingModal = document.getElementById('new-task-modal');
+  if (existingModal) existingModal.remove();
+  
+  const modal = document.createElement('div');
+  modal.id = 'new-task-modal';
+  modal.className = 'modal-overlay';
+  modal.innerHTML = `
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>Create New Task</h3>
+        <button class="modal-close" onclick="closeNewTaskModal()">&times;</button>
+      </div>
+      <form id="new-task-form" onsubmit="submitNewTask(event)">
+        <div class="form-group">
+          <label>Title *</label>
+          <input type="text" name="title" required placeholder="Enter task title...">
+        </div>
+        <div class="form-group">
+          <label>Description</label>
+          <textarea name="description" rows="3" placeholder="Enter task description..."></textarea>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Assignee *</label>
+            <select name="assignee" required>
+              <option value="">Select assignee...</option>
+              <option value="dev">💻 Dev</option>
+              <option value="scout">🔍 Scout</option>
+              <option value="content">✍️ Content</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Priority *</label>
+            <select name="priority" required>
+              <option value="high">High</option>
+              <option value="medium" selected>Medium</option>
+              <option value="low">Low</option>
+            </select>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn" onclick="closeNewTaskModal()">Cancel</button>
+          <button type="submit" class="btn btn-primary">Create Task</button>
+        </div>
+      </form>
+    </div>
+  `;
+  
+  document.body.appendChild(modal);
+}
+
+function closeNewTaskModal() {
+  const modal = document.getElementById('new-task-modal');
+  if (modal) modal.remove();
+}
+
+async function submitNewTask(event) {
+  event.preventDefault();
+  
+  const form = event.target;
+  const formData = new FormData(form);
+  
+  const taskData = {
+    title: formData.get('title'),
+    description: formData.get('description'),
+    assignee: formData.get('assignee'),
+    priority: formData.get('priority')
+  };
+  
+  try {
+    const response = await fetch(`${API_BASE}/api/tasks`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(taskData)
+    });
+    
+    if (response.ok) {
+      closeNewTaskModal();
+      loadView('tasks', true);
+    } else {
+      const error = await response.json();
+      alert(`Error: ${error.error}`);
+    }
+  } catch (err) {
+    alert(`Error creating task: ${err.message}`);
+  }
 }
