@@ -58,6 +58,7 @@ async function loadView(view, force = false) {
   const titles = {
     tasks: 'Task Board',
     activity: 'Agent Activity',
+    'team-chat': 'Team Chat',
     strategy: 'Strategy',
     approvals: 'Approval Queue'
   };
@@ -75,6 +76,9 @@ async function loadView(view, force = false) {
         break;
       case 'activity':
         await renderActivity(content);
+        break;
+      case 'team-chat':
+        await renderTeamChat(content);
         break;
       case 'strategy':
         await renderStrategy(content);
@@ -238,7 +242,95 @@ async function renderApprovals(container) {
   `;
 }
 
-// Helper Functions
+// Team Chat View
+async function renderTeamChat(container) {
+  const response = await fetch(`${API_BASE}/api/team-chat`);
+  const sessions = await response.json();
+
+  if (sessions.length === 0) {
+    container.innerHTML = renderEmptyState('No team conversations found', '💬');
+    return;
+  }
+
+  let html = '<div class="team-chat-container">';
+
+  sessions.forEach(session => {
+    const agentColor = getAgentColor(session.agent);
+    const sessionTime = formatDateTime(session.timestamp);
+
+    html += `
+      <div class="chat-session">
+        <div class="chat-session-header" style="border-left-color: ${agentColor}">
+          <span class="chat-session-agent">
+            ${getAgentEmoji(session.agent)} ${session.agent}
+          </span>
+          <span class="chat-session-time">${sessionTime}</span>
+          <span class="chat-session-id">${session.sessionId.substring(0, 8)}</span>
+        </div>
+        <div class="chat-messages">
+    `;
+
+    session.messages.forEach(msg => {
+      const isUser = msg.role === 'user';
+      const bubbleClass = isUser ? 'chat-bubble-user' : 'chat-bubble-agent';
+      const sender = isUser ? 'Rawy' : (session.agent);
+      const time = msg.timestamp ? formatTime(msg.timestamp) : '';
+
+      // Extract files mentioned in the message
+      const fileMentions = extractFileMentions(msg.content);
+      const content = truncateContent(msg.content, 300);
+
+      html += `
+        <div class="chat-message ${isUser ? 'chat-left' : 'chat-right'}">
+          <div class="chat-bubble ${bubbleClass}">
+            <div class="chat-sender">${sender}</div>
+            <div class="chat-content">${escapeHtml(content)}</div>
+            ${fileMentions.length > 0 ? `
+              <div class="chat-files">
+                ${fileMentions.map(f => `<span class="chat-file">📄 ${escapeHtml(f)}</span>`).join('')}
+              </div>
+            ` : ''}
+            ${time ? `<div class="chat-time">${time}</div>` : ''}
+          </div>
+        </div>
+      `;
+    });
+
+    html += `
+        </div>
+      </div>
+    `;
+  });
+
+  html += '</div>';
+  container.innerHTML = html;
+}
+
+function extractFileMentions(text) {
+  const files = [];
+  // Match file paths like /path/to/file.ext or file.ext
+  const fileRegex = /(?:\/|\s|^)([\w\-\.\/]+\.(?:js|ts|json|md|css|html|py|txt|yml|yaml|sh|jsx|tsx|vue))(?=\s|$|["'\n])/gi;
+  let match;
+  while ((match = fileRegex.exec(text)) !== null) {
+    const file = match[1].split('/').pop();
+    if (!files.includes(file)) files.push(file);
+  }
+  return files.slice(0, 3); // Limit to 3 files
+}
+
+function truncateContent(text, maxLength) {
+  if (text.length <= maxLength) return text;
+  return text.substring(0, maxLength) + '...';
+}
+
+function formatTime(isoStr) {
+  if (!isoStr) return '';
+  const date = new Date(isoStr);
+  return date.toLocaleTimeString('en-US', {
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+}
 function getAgentEmoji(agent) {
   const emojis = {
     dev: '💻',
@@ -246,9 +338,22 @@ function getAgentEmoji(agent) {
     content: '✍️',
     rawy: '⚙️',
     marco: '👔',
-    unassigned: '❓'
+    unassigned: '❓',
+    main: '⚙️'
   };
-  return emojis[agent] || '👤';
+  return emojis[agent.toLowerCase()] || '👤';
+}
+
+function getAgentColor(agent) {
+  const colors = {
+    dev: '#58a6ff',
+    scout: '#238636',
+    content: '#9e8c3c',
+    rawy: '#a371f7',
+    marco: '#f0883e',
+    main: '#a371f7'
+  };
+  return colors[agent.toLowerCase()] || '#8b949e';
 }
 
 function formatStatus(status) {

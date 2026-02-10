@@ -13,6 +13,14 @@ const AGENT_WORKSPACES = {
   content: '/Users/rawy/.openclaw/workspace-content'
 };
 
+// Session paths for Team Chat
+const SESSION_PATHS = {
+  dev: '/Users/rawy/.openclaw/agents/dev/sessions',
+  scout: '/Users/rawy/.openclaw/agents/scout/sessions',
+  content: '/Users/rawy/.openclaw/agents/content/sessions',
+  main: '/Users/rawy/.openclaw/agents/main/sessions'
+};
+
 app.use(express.static('public'));
 
 // API: Get tasks
@@ -92,9 +100,99 @@ app.get('/api/strategy/html', (req, res) => {
   }
 });
 
+// API: Get team chat - session transcripts
+app.get('/api/team-chat', (req, res) => {
+  try {
+    const sessions = [];
+    
+    for (const [agent, sessionsPath] of Object.entries(SESSION_PATHS)) {
+      if (!fs.existsSync(sessionsPath)) continue;
+      
+      const files = fs.readdirSync(sessionsPath)
+        .filter(f => f.endsWith('.jsonl') && !f.includes('.lock') && !f.includes('.deleted'))
+        .map(f => {
+          const stat = fs.statSync(path.join(sessionsPath, f));
+          return { file: f, mtime: stat.mtime };
+        })
+        .sort((a, b) => b.mtime - a.mtime)
+        .slice(0, 20); // Last 20 sessions per agent
+      
+      for (const { file, mtime } of files) {
+        const filePath = path.join(sessionsPath, file);
+        const sessionId = file.replace('.jsonl', '');
+        
+        try {
+          const content = fs.readFileSync(filePath, 'utf8');
+          const lines = content.split('\n').filter(l => l.trim());
+          
+          const messages = [];
+          let sessionInfo = { timestamp: mtime.toISOString() };
+          
+          for (const line of lines) {
+            try {
+              const entry = JSON.parse(line);
+              
+              if (entry.type === 'session') {
+                sessionInfo = { ...sessionInfo, ...entry };
+              } else if (entry.type === 'message' && entry.message) {
+                const msg = entry.message;
+                // Extract text content from the content array
+                let textContent = '';
+                if (Array.isArray(msg.content)) {
+                  for (const item of msg.content) {
+                    if (item.type === 'text' && item.text) {
+                      textContent += item.text + ' ';
+                    }
+                  }
+                } else if (typeof msg.content === 'string') {
+                  textContent = msg.content;
+                }
+                
+                // Skip if it's just a tool call JSON or system message
+                if (textContent && !textContent.startsWith('{"type":"toolCall"') && 
+                    !textContent.startsWith('{"type":"toolResult"') &&
+                    msg.role !== 'system') {
+                  messages.push({
+                    role: msg.role,
+                    content: textContent.trim(),
+                    timestamp: entry.timestamp || sessionInfo.timestamp,
+                    agent: agent === 'main' ? 'Rawy' : agent
+                  });
+                }
+              }
+            } catch (e) {
+              // Skip malformed lines
+            }
+          }
+          
+          if (messages.length > 0) {
+            sessions.push({
+              sessionId,
+              agent: agent === 'main' ? 'Rawy' : agent,
+              timestamp: sessionInfo.timestamp,
+              messages: messages.slice(0, 50) // Limit messages per session
+            });
+          }
+        } catch (e) {
+          // Skip problematic files
+        }
+      }
+    }
+    
+    // Sort by timestamp descending
+    sessions.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+    
+    // Limit to 20 most recent sessions total
+    res.json(sessions.slice(0, 20));
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to load team chat', details: err.message });
+  }
+});
+
 app.listen(PORT, () => {
   console.log(`CEO Dashboard running at http://localhost:${PORT}`);
   console.log(`Tasks: http://localhost:${PORT}/api/tasks`);
   console.log(`Agent Activity: http://localhost:${PORT}/api/agent-activity`);
   console.log(`Strategy: http://localhost:${PORT}/api/strategy`);
+  console.log(`Team Chat: http://localhost:${PORT}/api/team-chat`);
 });
