@@ -700,6 +700,211 @@ body {
   border-radius: 4px;
 }
 
+/* Unified Team Chat Timeline Styles */
+.unified-chat-container {
+  max-width: 900px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 200px);
+  min-height: 500px;
+}
+
+.unified-chat-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--spacing-md) var(--spacing-lg);
+  background: var(--bg-tertiary);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.unified-chat-title {
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.unified-chat-count {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  background: var(--bg-secondary);
+  padding: 4px 12px;
+  border-radius: 12px;
+}
+
+.unified-chat-timeline {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--spacing-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-md);
+  scroll-behavior: smooth;
+}
+
+.unified-message {
+  display: flex;
+  gap: var(--spacing-md);
+  padding: var(--spacing-md);
+  border-radius: var(--radius);
+  transition: background 0.2s;
+}
+
+.unified-message:hover {
+  background: var(--bg-tertiary);
+}
+
+.message-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.2rem;
+  flex-shrink: 0;
+  border: 2px solid transparent;
+}
+
+.avatar-emoji {
+  font-size: 1.1rem;
+}
+
+/* Agent Color Coding */
+.agent-rawy {
+  color: #a371f7;
+}
+
+.agent-rawy .message-avatar,
+.message-avatar.agent-rawy {
+  background: rgba(163, 113, 247, 0.2);
+  border-color: #a371f7;
+}
+
+.agent-dev {
+  color: #58a6ff;
+}
+
+.agent-dev .message-avatar,
+.message-avatar.agent-dev {
+  background: rgba(88, 166, 255, 0.2);
+  border-color: #58a6ff;
+}
+
+.agent-scout {
+  color: #3fb950;
+}
+
+.agent-scout .message-avatar,
+.message-avatar.agent-scout {
+  background: rgba(63, 185, 80, 0.2);
+  border-color: #3fb950;
+}
+
+.agent-content {
+  color: #e3b341;
+}
+
+.agent-content .message-avatar,
+.message-avatar.agent-content {
+  background: rgba(227, 179, 65, 0.2);
+  border-color: #e3b341;
+}
+
+.agent-default {
+  color: var(--text-secondary);
+}
+
+.agent-default .message-avatar,
+.message-avatar.agent-default {
+  background: var(--bg-tertiary);
+  border-color: var(--border-color);
+}
+
+.message-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.message-header {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+  margin-bottom: var(--spacing-xs);
+  flex-wrap: wrap;
+}
+
+.message-from {
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.message-arrow {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.message-to {
+  font-weight: 500;
+  font-size: 0.9rem;
+  opacity: 0.85;
+}
+
+.message-time {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  margin-left: auto;
+}
+
+.message-content {
+  font-size: 0.95rem;
+  color: var(--text-primary);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.message-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-xs);
+  margin-top: var(--spacing-sm);
+}
+
+.message-file {
+  font-size: 0.75rem;
+  color: var(--accent-primary);
+  background: var(--bg-hover);
+  padding: 3px 10px;
+  border-radius: 4px;
+  border: 1px solid var(--border-subtle);
+}
+
+/* Message type styling */
+.message-rawy {
+  border-left: 3px solid #a371f7;
+}
+
+.message-agent {
+  border-left: 3px solid transparent;
+}
+
+.message-agent.agent-dev {
+  border-left-color: #58a6ff;
+}
+
+.message-agent.agent-scout {
+  border-left-color: #3fb950;
+}
+
+.message-agent.agent-content {
+  border-left-color: #e3b341;
+}
+
 /* Activity Styles Update - Ensure content displays */
 .activity-item {
   display: flex;
@@ -804,6 +1009,30 @@ body {
   .chat-messages {
     max-height: 400px;
     padding: var(--spacing-md);
+  }
+
+  /* Unified chat mobile */
+  .unified-chat-timeline {
+    padding: var(--spacing-md);
+  }
+
+  .unified-message {
+    gap: var(--spacing-sm);
+  }
+
+  .message-avatar {
+    width: 32px;
+    height: 32px;
+    font-size: 0.9rem;
+  }
+
+  .message-content {
+    font-size: 0.9rem;
+  }
+
+  .message-header {
+    flex-wrap: wrap;
+    gap: var(--spacing-xs);
   }
 }
 

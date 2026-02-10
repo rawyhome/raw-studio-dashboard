@@ -242,7 +242,7 @@ async function renderApprovals(container) {
   `;
 }
 
-// Team Chat View
+// Team Chat View - Unified Timeline
 async function renderTeamChat(container) {
   const response = await fetch(`${API_BASE}/api/team-chat`);
   const sessions = await response.json();
@@ -252,58 +252,102 @@ async function renderTeamChat(container) {
     return;
   }
 
-  let html = '<div class="team-chat-container">';
-
+  // Merge all messages from all sessions into one flat list
+  const allMessages = [];
+  
   sessions.forEach(session => {
-    const agentColor = getAgentColor(session.agent);
-    const sessionTime = formatDateTime(session.timestamp);
-
-    html += `
-      <div class="chat-session">
-        <div class="chat-session-header" style="border-left-color: ${agentColor}">
-          <span class="chat-session-agent">
-            ${getAgentEmoji(session.agent)} ${session.agent}
-          </span>
-          <span class="chat-session-time">${sessionTime}</span>
-          <span class="chat-session-id">${session.sessionId.substring(0, 8)}</span>
-        </div>
-        <div class="chat-messages">
-    `;
-
+    const agent = session.agent;
+    
     session.messages.forEach(msg => {
       const isUser = msg.role === 'user';
-      const bubbleClass = isUser ? 'chat-bubble-user' : 'chat-bubble-agent';
-      const sender = isUser ? 'Rawy' : (session.agent);
-      const time = msg.timestamp ? formatTime(msg.timestamp) : '';
-
-      // Extract files mentioned in the message
-      const fileMentions = extractFileMentions(msg.content);
-      const content = truncateContent(msg.content, 300);
-
-      html += `
-        <div class="chat-message ${isUser ? 'chat-left' : 'chat-right'}">
-          <div class="chat-bubble ${bubbleClass}">
-            <div class="chat-sender">${sender}</div>
-            <div class="chat-content">${escapeHtml(content)}</div>
-            ${fileMentions.length > 0 ? `
-              <div class="chat-files">
-                ${fileMentions.map(f => `<span class="chat-file">📄 ${escapeHtml(f)}</span>`).join('')}
-              </div>
-            ` : ''}
-            ${time ? `<div class="chat-time">${time}</div>` : ''}
-          </div>
-        </div>
-      `;
+      // User = Rawy talking TO the agent
+      // Assistant = Agent responding
+      const from = isUser ? 'Rawy' : agent;
+      const to = isUser ? agent : 'Rawy';
+      
+      allMessages.push({
+        from,
+        to,
+        content: msg.content,
+        timestamp: msg.timestamp || session.timestamp,
+        isUser,
+        agent
+      });
     });
+  });
+  
+  // Sort by timestamp (oldest first for chat-like display)
+  allMessages.sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+  
+  // Build unified timeline HTML
+  let html = `
+    <div class="unified-chat-container">
+      <div class="unified-chat-header">
+        <span class="unified-chat-title">💬 Team Chat</span>
+        <span class="unified-chat-count">${allMessages.length} messages</span>
+      </div>
+      <div class="unified-chat-timeline" id="chat-timeline">
+  `;
 
+  allMessages.forEach(msg => {
+    const fromColor = getAgentColorClass(msg.from);
+    const toColor = getAgentColorClass(msg.to);
+    const fromEmoji = getAgentEmoji(msg.from);
+    const time = msg.timestamp ? formatDateTime(msg.timestamp) : '';
+    const fileMentions = extractFileMentions(msg.content);
+    const content = truncateContent(msg.content, 400);
+    
+    // Determine if this is Rawy initiating or an agent responding
+    const isRawy = msg.from === 'Rawy';
+    
     html += `
+      <div class="unified-message ${isRawy ? 'message-rawy' : 'message-agent'}">
+        <div class="message-avatar ${fromColor}">
+          <span class="avatar-emoji">${fromEmoji}</span>
+        </div>
+        <div class="message-body">
+          <div class="message-header">
+            <span class="message-from ${fromColor}">${msg.from}</span>
+            <span class="message-arrow">→</span>
+            <span class="message-to ${toColor}">@${msg.to}</span>
+            <time class="message-time">${time}</time>
+          </div>
+          <div class="message-content">${escapeHtml(content)}</div>
+          ${fileMentions.length > 0 ? `
+            <div class="message-files">
+              ${fileMentions.map(f => `<span class="message-file">📄 ${escapeHtml(f)}</span>`).join('')}
+            </div>
+          ` : ''}
         </div>
       </div>
     `;
   });
 
-  html += '</div>';
+  html += `
+      </div>
+    </div>
+  `;
+  
   container.innerHTML = html;
+  
+  // Auto-scroll to bottom
+  setTimeout(() => {
+    const timeline = document.getElementById('chat-timeline');
+    if (timeline) {
+      timeline.scrollTop = timeline.scrollHeight;
+    }
+  }, 100);
+}
+
+function getAgentColorClass(agent) {
+  const colorClasses = {
+    'rawy': 'agent-rawy',
+    'dev': 'agent-dev',
+    'scout': 'agent-scout',
+    'content': 'agent-content',
+    'main': 'agent-rawy'
+  };
+  return colorClasses[agent.toLowerCase()] || 'agent-default';
 }
 
 function extractFileMentions(text) {
