@@ -1849,3 +1849,120 @@ body {
 .new-item {
   animation: slideIn 0.3s ease;
 }
+
+/* Task highlight animation - border pulse */
+@keyframes taskHighlight {
+  0%, 100% {
+    border-color: rgba(255, 255, 255, 0.12);
+    box-shadow: none;
+  }
+  25% {
+    border-color: var(--accent-primary);
+    box-shadow: 0 0 0 3px rgba(91, 155, 240, 0.3);
+  }
+  50% {
+    border-color: var(--accent-primary);
+    box-shadow: 0 0 0 6px rgba(91, 155, 240, 0.15);
+  }
+  75% {
+    border-color: var(--accent-primary);
+    box-shadow: 0 0 0 3px rgba(91, 155, 240, 0.3);
+  }
+}
+
+.task-highlight {
+  animation: taskHighlight 1.5s ease-in-out;
+  border-color: var(--accent-primary) !important;
+}
+
+/* Clickable task cursor */
+.agent-detail-task-card.clickable {
+  cursor: pointer;
+}
+
+.agent-detail-task-card.clickable:hover {
+  border-color: var(--accent-primary);
+  background: var(--bg-hover);
+}
+
+/* Collaboration message bubbles in agent detail */
+.agent-detail-collab-messages {
+  margin-top: var(--spacing-md);
+  padding-top: var(--spacing-md);
+  border-top: 1px solid var(--border-divider);
+}
+
+.agent-detail-collab-bubbles {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-sm);
+}
+
+.agent-detail-message-bubble {
+  max-width: 85%;
+  padding: var(--spacing-sm) var(--spacing-md);
+  border-radius: var(--radius);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.agent-detail-message-bubble.left {
+  align-self: flex-start;
+  background: var(--bg-tertiary);
+  border-bottom-left-radius: 4px;
+  color: var(--text-primary);
+}
+
+.agent-detail-message-bubble.right {
+  align-self: flex-end;
+  background: var(--accent-primary);
+  border-bottom-right-radius: 4px;
+  color: #1a1a1a;
+}
+
+.agent-detail-message-bubble-header {
+  font-size: 11px;
+  margin-bottom: 2px;
+  opacity: 0.7;
+}
+
+.agent-detail-message-bubble.left .agent-detail-message-bubble-header {
+  color: var(--text-secondary);
+}
+
+.agent-detail-message-bubble.right .agent-detail-message-bubble-header {
+  color: rgba(26, 26, 26, 0.8);
+  font-weight: 500;
+}
+
+.agent-detail-message-label {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 4px;
+}
+
+.agent-detail-collab-messages-divider {
+  text-align: center;
+  margin: var(--spacing-xs) 0;
+  position: relative;
+}
+
+.agent-detail-collab-messages-divider::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: var(--border-divider);
+}
+
+.agent-detail-collab-messages-divider span {
+  position: relative;
+  background: var(--bg-primary);
+  padding: 0 var(--spacing-sm);
+  font-size: 10px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+}

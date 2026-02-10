@@ -162,25 +162,35 @@ app.get('/api/agents/:name/details', (req, res) => {
             
             // Check if this agent is the initiator
             if (collab.initiator === agentName) {
+              const firstExchange = collab.exchanges && collab.exchanges.length > 0 ? collab.exchanges[0] : null;
+              const lastExchange = collab.exchanges && collab.exchanges.length > 0 ? collab.exchanges[collab.exchanges.length - 1] : null;
               result.collabs.initiated.push({
                 id: collab.id,
                 topic: collab.topic,
                 status: collab.status,
                 tagged: collab.tagged,
                 created: collab.created,
-                exchangesCount: collab.exchanges ? collab.exchanges.length : 0
+                exchangesCount: collab.exchanges ? collab.exchanges.length : 0,
+                exchanges: collab.exchanges || [],
+                firstExchange,
+                lastExchange
               });
             }
-            
+
             // Check if this agent was tagged/helped (the responder)
             if (collab.tagged === agentName) {
+              const firstExchange = collab.exchanges && collab.exchanges.length > 0 ? collab.exchanges[0] : null;
+              const lastExchange = collab.exchanges && collab.exchanges.length > 0 ? collab.exchanges[collab.exchanges.length - 1] : null;
               result.collabs.helped.push({
                 id: collab.id,
                 topic: collab.topic,
                 status: collab.status,
                 initiator: collab.initiator,
                 created: collab.created,
-                exchangesCount: collab.exchanges ? collab.exchanges.length : 0
+                exchangesCount: collab.exchanges ? collab.exchanges.length : 0,
+                exchanges: collab.exchanges || [],
+                firstExchange,
+                lastExchange
               });
             }
           } catch (e) {

@@ -241,7 +241,7 @@ async function showAgentDetailModal(agent) {
     for (const task of details.tasks) {
       const statusDotClass = task.status === 'done' ? 'done' : task.status === 'in-progress' ? 'in-progress' : 'queued';
       html += `
-        <div class="agent-detail-task-card">
+        <div class="agent-detail-task-card clickable" onclick="handleTaskClick('${task.id}')">
           <div class="agent-detail-task-dot ${statusDotClass}"></div>
           <div class="agent-detail-task-content">
             <div class="agent-detail-task-title">${escapeHtml(task.title)}</div>
@@ -280,6 +280,7 @@ async function showAgentDetailModal(agent) {
             <span class="agent-detail-collab-status ${collab.status}">${collab.status}</span>
             <span class="agent-detail-collab-exchanges">${collab.exchangesCount} exchanges</span>
           </div>
+          ${renderCollabMessageBubbles(collab, agent)}
         </div>
       `;
     }
@@ -310,6 +311,7 @@ async function showAgentDetailModal(agent) {
             <span class="agent-detail-collab-status ${collab.status}">${collab.status}</span>
             <span class="agent-detail-collab-exchanges">${collab.exchangesCount} exchanges</span>
           </div>
+          ${renderCollabMessageBubbles(collab, agent)}
         </div>
       `;
     }
@@ -448,7 +450,7 @@ function renderTaskCard(task, timeAgo) {
                       task.status === 'in-progress' ? '▶' : '○';
 
   return `
-    <div class="timeline-card task" data-id="${task.id}" data-type="task">
+    <div class="timeline-card task" data-id="${task.id}" data-type="task" data-task-id="${task.id}">
       <div class="timeline-card-header">
         <span class="timeline-card-type task">📋 Task</span>
         <span class="timeline-card-time">${timeAgo}</span>
@@ -992,3 +994,78 @@ document.getElementById('expanded-overlay')?.addEventListener('click', (e) => {
 document.getElementById('new-task-modal')?.addEventListener('click', (e) => {
   if (e.target.id === 'new-task-modal') closeNewTaskModal();
 });
+
+// ===========================================
+// AGENT DETAIL MODAL HELPERS
+// ===========================================
+
+function handleTaskClick(taskId) {
+  // Close the agent detail modal
+  closeExpandedCard();
+
+  // Find the task card in the timeline
+  const taskCard = document.querySelector(`.timeline-card[data-task-id="${taskId}"]`);
+  if (taskCard) {
+    // Scroll to the task card
+    taskCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+    // Add highlight animation
+    taskCard.classList.add('task-highlight');
+
+    // Remove highlight after animation completes
+    setTimeout(() => {
+      taskCard.classList.remove('task-highlight');
+    }, 1500);
+
+    // Simulate a click to expand the task
+    setTimeout(() => {
+      taskCard.click();
+    }, 600);
+  }
+}
+
+function renderCollabMessageBubbles(collab, currentAgent) {
+  if (!collab.exchanges || collab.exchanges.length === 0) {
+    return '';
+  }
+
+  const firstExchange = collab.firstExchange || collab.exchanges[0];
+  const lastExchange = collab.lastExchange || collab.exchanges[collab.exchanges.length - 1];
+  const hasMultipleExchanges = collab.exchanges.length > 1;
+
+  let html = '<div class="agent-detail-collab-messages"><div class="agent-detail-collab-bubbles">';
+
+  // First message (always from initiator, shown on left)
+  html += `
+    <div class="agent-detail-message-bubble left">
+      <div class="agent-detail-message-bubble-header">
+        ${getAgentEmoji(firstExchange.from)} ${firstExchange.from} • ${formatTime(firstExchange.timestamp)}
+      </div>
+      ${escapeHtml(firstExchange.message)}
+    </div>
+  `;
+
+  // Show divider if there are multiple exchanges
+  if (hasMultipleExchanges) {
+    html += `
+      <div class="agent-detail-collab-messages-divider">
+        <span>${collab.exchangesCount} exchanges</span>
+      </div>
+    `;
+  }
+
+  // Last message (shown on right)
+  // For initiated collabs: last message is from tagged (responder)
+  // For helped collabs: last message is from current agent (the helper)
+  html += `
+    <div class="agent-detail-message-bubble right">
+      <div class="agent-detail-message-bubble-header">
+        ${getAgentEmoji(lastExchange.from)} ${lastExchange.from} • ${formatTime(lastExchange.timestamp)}
+      </div>
+      ${escapeHtml(lastExchange.message)}
+    </div>
+  `;
+
+  html += '</div></div>';
+  return html;
+}
