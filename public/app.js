@@ -95,7 +95,7 @@ async function loadView(view, force = false) {
 
 // Task Board
 async function renderTasks(container) {
-  const response = await fetch(`${API_BASE}/api/tasks`);
+  const response = await fetch(`${API_BASE}/api/tasks?_t=${Date.now()}`);
   const data = await response.json();
   
   if (!data.tasks || data.tasks.length === 0) {
@@ -162,7 +162,7 @@ function renderTaskCard(task) {
 
 // Agent Activity
 async function renderActivity(container) {
-  const response = await fetch(`${API_BASE}/api/agent-activity`);
+  const response = await fetch(`${API_BASE}/api/agent-activity?_t=${Date.now()}`);
   const activities = await response.json();
   
   if (activities.length === 0) {
@@ -201,7 +201,7 @@ function renderActivityItem(activity) {
 
 // Strategy View
 async function renderStrategy(container) {
-  const response = await fetch(`${API_BASE}/api/strategy/html`);
+  const response = await fetch(`${API_BASE}/api/strategy/html?_t=${Date.now()}`);
   const data = await response.json();
   
   container.innerHTML = `
@@ -215,7 +215,7 @@ async function renderStrategy(container) {
 
 // Approvals Queue
 async function renderApprovals(container) {
-  const response = await fetch(`${API_BASE}/api/tasks`);
+  const response = await fetch(`${API_BASE}/api/tasks?_t=${Date.now()}`);
   const data = await response.json();
   
   const approvals = data.tasks.filter(t => t.status === 'needs-approval');
@@ -244,7 +244,7 @@ async function renderApprovals(container) {
 
 // Team Chat View - Session pairs (First instruction → Last result)
 async function renderTeamChat(container) {
-  const response = await fetch(`${API_BASE}/api/team-chat`);
+  const response = await fetch(`${API_BASE}/api/team-chat?_t=${Date.now()}`);
   const sessions = await response.json();
 
   if (sessions.length === 0) {
@@ -466,18 +466,35 @@ function updateLastUpdated() {
 
 // Auto-refresh
 function startAutoRefresh() {
+  // Clear any existing intervals to prevent duplicates
+  if (refreshInterval) clearInterval(refreshInterval);
+  if (countdownInterval) clearInterval(countdownInterval);
+  
+  // Main refresh interval - reloads data every 60 seconds
   refreshInterval = setInterval(() => {
+    console.log('[Auto-refresh] Reloading view:', currentView);
     loadView(currentView, true);
+    resetCountdown();
   }, 60000);
   
+  // Countdown interval - updates the UI every second
   countdownInterval = setInterval(() => {
     countdownValue--;
-    if (countdownValue <= 0) countdownValue = 60;
-    document.getElementById('countdown').textContent = countdownValue;
+    if (countdownValue <= 0) {
+      countdownValue = 60; // Reset happens via the main interval, but sync here too
+    }
+    const countdownEl = document.getElementById('countdown');
+    if (countdownEl) {
+      countdownEl.textContent = countdownValue;
+    }
   }, 1000);
 }
 
 function resetCountdown() {
   countdownValue = 60;
-  document.getElementById('countdown').textContent = countdownValue;
+  const countdownEl = document.getElementById('countdown');
+  if (countdownEl) {
+    countdownEl.textContent = countdownValue;
+  }
+  console.log('[Auto-refresh] Countdown reset to 60s');
 }

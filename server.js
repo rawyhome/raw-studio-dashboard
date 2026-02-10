@@ -6,6 +6,14 @@ const { marked } = require('marked');
 const app = express();
 const PORT = 3847;
 
+// Disable caching for all API routes
+app.use('/api', (req, res, next) => {
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
+  next();
+});
+
 const WORKSPACE_ROOT = '/Users/rawy/.openclaw/workspace';
 const AGENT_WORKSPACES = {
   dev: '/Users/rawy/.openclaw/workspace-dev',
