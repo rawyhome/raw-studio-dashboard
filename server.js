@@ -36,10 +36,20 @@ const AGENT_SESSION_PATHS = {
   content: '/Users/rawy/.openclaw/agents/content/sessions'
 };
 
+// Analytics data storage
+const ANALYTICS_CACHE = {
+  data: null,
+  timestamp: 0,
+  ttl: 30000 // 30 seconds cache
+};
+
+app.use(express.static('public'));
+app.use(express.json());
+
 // API: Get agent status (live status panel)
 app.get('/api/agent-status', (req, res) => {
   try {
-    const FIVE_MINUTES = 5 * 60 * 1000; // 5 minutes in milliseconds
+    const FIVE_MINUTES = 5 * 60 * 1000;
     const now = Date.now();
     const statuses = {};
     
@@ -72,7 +82,6 @@ app.get('/api/agent-status', (req, res) => {
             lastActive = new Date(mostRecentMtime).toISOString();
             lastActiveMinutes = Math.floor(timeSinceLastActivity / 60000);
             
-            // If modified in last 5 minutes, agent is working
             if (timeSinceLastActivity < FIVE_MINUTES) {
               status = 'working';
             }
@@ -83,7 +92,7 @@ app.get('/api/agent-status', (req, res) => {
       }
       
       statuses[agent] = {
-        status, // 'idle', 'working', 'error'
+        status,
         lastActive,
         lastActiveMinutes: lastActiveMinutes !== null ? lastActiveMinutes : null
       };
@@ -95,10 +104,19 @@ app.get('/api/agent-status', (req, res) => {
   }
 });
 
-app.use(express.static('public'));
-
-// Parse JSON bodies for POST/PATCH
-app.use(express.json());
+// API: Get approval queue count (for sidebar badge)
+app.get('/api/approvals/count', (req, res) => {
+  try {
+    const tasksPath = path.join(WORKSPACE_ROOT, 'tasks.json');
+    const data = fs.readFileSync(tasksPath, 'utf8');
+    const tasksData = JSON.parse(data);
+    
+    const count = tasksData.tasks.filter(t => t.status === 'needs-approval').length;
+    res.json({ count });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to load approval count', details: err.message });
+  }
+});
 
 // API: Get agent performance stats
 app.get('/api/agent-stats', (req, res) => {
@@ -137,7 +155,6 @@ app.get('/api/agent-stats', (req, res) => {
                     const msg = entry.message;
                     const entryTime = entry.timestamp ? new Date(entry.timestamp).getTime() : null;
                     
-                    // Track first and last timestamps
                     if (entryTime) {
                       if (!firstTimestamp || entryTime < firstTimestamp) {
                         firstTimestamp = entryTime;
@@ -147,7 +164,6 @@ app.get('/api/agent-stats', (req, res) => {
                       }
                     }
                     
-                    // Check for assistant message (indicates success)
                     if (msg.role === 'assistant') {
                       hasAssistantMessage = true;
                     }
@@ -157,9 +173,8 @@ app.get('/api/agent-stats', (req, res) => {
                 }
               }
               
-              // Calculate runtime
               if (firstTimestamp && lastTimestamp && lastTimestamp > firstTimestamp) {
-                const runtime = (lastTimestamp - firstTimestamp) / 1000; // in seconds
+                const runtime = (lastTimestamp - firstTimestamp) / 1000;
                 totalRuntime += runtime;
                 runtimeCount++;
               }
@@ -177,25 +192,22 @@ app.get('/api/agent-stats', (req, res) => {
         // Agent directory doesn't exist
       }
       
-      // Calculate metrics
       const avgRuntime = runtimeCount > 0 ? Math.round(totalRuntime / runtimeCount) : 0;
       const successRate = totalSessions > 0 ? Math.round((successfulSessions / totalSessions) * 100) : 0;
       
-      // Calculate score (0-100)
-      // Weighted formula: 40% tasks completed (normalized), 30% success rate, 30% efficiency (inverse of avg runtime)
       let score = 0;
       if (totalSessions > 0) {
-        const tasksScore = Math.min(tasksCompleted * 10, 100) * 0.4; // 40% weight, cap at 100
-        const successScore = successRate * 0.3; // 30% weight
-        const efficiencyScore = avgRuntime > 0 ? Math.max(0, Math.min(100, (300 - avgRuntime) / 3)) * 0.3 : 50; // 30% weight, assume 5 min is ideal
+        const tasksScore = Math.min(tasksCompleted * 10, 100) * 0.4;
+        const successScore = successRate * 0.3;
+        const efficiencyScore = avgRuntime > 0 ? Math.max(0, Math.min(100, (300 - avgRuntime) / 3)) * 0.3 : 50;
         score = Math.round(tasksScore + successScore + efficiencyScore);
       }
       
       stats[agent] = {
         tasksCompleted,
-        avgRuntime, // in seconds
-        successRate, // percentage
-        score, // 0-100
+        avgRuntime,
+        successRate,
+        score,
         totalSessions
       };
     }
@@ -203,6 +215,288 @@ app.get('/api/agent-stats', (req, res) => {
     res.json(stats);
   } catch (err) {
     res.status(500).json({ error: 'Failed to load agent stats', details: err.message });
+  }
+});
+
+// API: Get analytics data
+app.get('/api/analytics', (req, res) => {
+  try {
+    // Simple caching to avoid re-reading all session files on every request
+    const now = Date.now();
+    if (ANALYTICS_CACHE.data && (now - ANALYTICS_CACHE.timestamp) < ANALYTICS_CACHE.ttl) {
+      return res.json(ANALYTICS_CACHE.data);
+    }
+
+    const analytics = {
+      today: new Date().toISOString().split('T')[0],
+      sessionsToday: {},
+      sessionsThisWeek: {},
+      totalTokens: {},
+      tasksPerDay: [],
+      agentComparison: []
+    };
+
+    const agents = ['dev', 'scout', 'content'];
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const weekStart = new Date(today);
+    weekStart.setDate(weekStart.getDate() - weekStart.getDay()); // Start of week (Sunday)
+
+    // Initialize last 7 days for tasks chart
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(today);
+      d.setDate(d.getDate() - i);
+      analytics.tasksPerDay.push({
+        date: d.toISOString().split('T')[0],
+        day: d.toLocaleDateString('en-US', { weekday: 'short' }),
+        count: 0
+      });
+    }
+
+    // Process each agent's sessions
+    for (const agent of agents) {
+      const sessionsPath = AGENT_SESSION_PATHS[agent];
+      analytics.sessionsToday[agent] = 0;
+      analytics.sessionsThisWeek[agent] = 0;
+      analytics.totalTokens[agent] = 0;
+
+      let agentStats = {
+        agent,
+        sessions: 0,
+        totalRuntime: 0,
+        successfulSessions: 0,
+        score: 0
+      };
+
+      try {
+        if (fs.existsSync(sessionsPath)) {
+          const files = fs.readdirSync(sessionsPath)
+            .filter(f => f.endsWith('.jsonl') && !f.includes('.lock') && !f.includes('.deleted'));
+
+          for (const file of files) {
+            const filePath = path.join(sessionsPath, file);
+            try {
+              const stats = fs.statSync(filePath);
+              const sessionDate = new Date(stats.mtime);
+              sessionDate.setHours(0, 0, 0, 0);
+
+              // Count sessions today
+              if (sessionDate.getTime() === today.getTime()) {
+                analytics.sessionsToday[agent]++;
+              }
+
+              // Count sessions this week
+              if (sessionDate >= weekStart) {
+                analytics.sessionsThisWeek[agent]++;
+              }
+
+              // Read file content for tokens and runtime
+              const content = fs.readFileSync(filePath, 'utf8');
+              const lines = content.split('\n').filter(l => l.trim());
+
+              let charCount = 0;
+              let firstTimestamp = null;
+              let lastTimestamp = null;
+              let hasAssistantMessage = false;
+
+              for (const line of lines) {
+                try {
+                  const entry = JSON.parse(line);
+
+                  if (entry.type === 'message' && entry.message) {
+                    const msg = entry.message;
+                    const text = typeof msg.content === 'string' 
+                      ? msg.content 
+                      : JSON.stringify(msg.content);
+                    charCount += text.length;
+
+                    const entryTime = entry.timestamp ? new Date(entry.timestamp).getTime() : null;
+                    if (entryTime) {
+                      if (!firstTimestamp || entryTime < firstTimestamp) {
+                        firstTimestamp = entryTime;
+                      }
+                      if (!lastTimestamp || entryTime > lastTimestamp) {
+                        lastTimestamp = entryTime;
+                      }
+                    }
+
+                    if (msg.role === 'assistant') {
+                      hasAssistantMessage = true;
+                    }
+                  }
+                } catch (e) {
+                  // Skip malformed lines
+                }
+              }
+
+              // Estimate tokens (4 chars ≈ 1 token)
+              analytics.totalTokens[agent] += Math.round(charCount / 4);
+
+              agentStats.sessions++;
+              if (firstTimestamp && lastTimestamp) {
+                agentStats.totalRuntime += (lastTimestamp - firstTimestamp) / 1000;
+              }
+              if (hasAssistantMessage) {
+                agentStats.successfulSessions++;
+              }
+
+              // Count tasks per day from session dates
+              const dayKey = stats.mtime.toISOString().split('T')[0];
+              const dayEntry = analytics.tasksPerDay.find(d => d.date === dayKey);
+              if (dayEntry) {
+                dayEntry.count++;
+              }
+            } catch (e) {
+              // Skip problematic files
+            }
+          }
+        }
+      } catch (e) {
+        // Directory doesn't exist
+      }
+
+      // Calculate agent comparison metrics
+      const avgRuntime = agentStats.sessions > 0 
+        ? Math.round(agentStats.totalRuntime / agentStats.sessions) 
+        : 0;
+      const successRate = agentStats.sessions > 0 
+        ? Math.round((agentStats.successfulSessions / agentStats.sessions) * 100) 
+        : 0;
+      
+      // Calculate score (same formula as agent-stats)
+      let score = 0;
+      if (agentStats.sessions > 0) {
+        const tasksScore = Math.min(agentStats.sessions * 10, 100) * 0.4;
+        const successScore = successRate * 0.3;
+        const efficiencyScore = avgRuntime > 0 
+          ? Math.max(0, Math.min(100, (300 - avgRuntime) / 3)) * 0.3 
+          : 50;
+        score = Math.round(tasksScore + successScore + efficiencyScore);
+      }
+
+      analytics.agentComparison.push({
+        agent,
+        sessions: agentStats.sessions,
+        avgRuntime,
+        successRate,
+        score
+      });
+    }
+
+    // Cache the results
+    ANALYTICS_CACHE.data = analytics;
+    ANALYTICS_CACHE.timestamp = now;
+
+    res.json(analytics);
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to load analytics', details: err.message });
+  }
+});
+
+// API: Get KPI data
+app.get('/api/kpis', (req, res) => {
+  try {
+    // Read kpis.json
+    const kpisPath = path.join(WORKSPACE_ROOT, 'kpis.json');
+    let kpis = { revenue: 0, target: 5000, currency: 'EUR' };
+    try {
+      if (fs.existsSync(kpisPath)) {
+        kpis = JSON.parse(fs.readFileSync(kpisPath, 'utf8'));
+      }
+    } catch (e) {
+      // Use defaults
+    }
+
+    // Count tasks done this week
+    let tasksThisWeek = 0;
+    try {
+      const tasksPath = path.join(WORKSPACE_ROOT, 'tasks.json');
+      if (fs.existsSync(tasksPath)) {
+        const tasksData = JSON.parse(fs.readFileSync(tasksPath, 'utf8'));
+        const today = new Date();
+        const weekStart = new Date(today);
+        weekStart.setDate(weekStart.getDate() - weekStart.getDay());
+        weekStart.setHours(0, 0, 0, 0);
+
+        tasksThisWeek = tasksData.tasks.filter(t => {
+          if (t.status !== 'done') return false;
+          if (!t.created) return false;
+          const taskDate = new Date(t.created);
+          return taskDate >= weekStart;
+        }).length;
+      }
+    } catch (e) {
+      // Ignore
+    }
+
+    // Count active agents (sessions in last 24h)
+    let activeAgents = 0;
+    const ONE_DAY = 24 * 60 * 60 * 1000;
+    const now = Date.now();
+
+    for (const sessionsPath of Object.values(AGENT_SESSION_PATHS)) {
+      try {
+        if (fs.existsSync(sessionsPath)) {
+          const files = fs.readdirSync(sessionsPath)
+            .filter(f => f.endsWith('.jsonl') && !f.includes('.lock') && !f.includes('.deleted'));
+          
+          for (const file of files) {
+            const filePath = path.join(sessionsPath, file);
+            try {
+              const stats = fs.statSync(filePath);
+              if (now - stats.mtimeMs < ONE_DAY) {
+                activeAgents++;
+                break; // Count each agent only once
+              }
+            } catch (e) {
+              // Skip
+            }
+          }
+        }
+      } catch (e) {
+        // Ignore
+      }
+    }
+
+    // Count scout reports this week
+    let leadsFound = 0;
+    try {
+      const reportsPath = path.join(WORKSPACE_ROOT, 'docs/research/scout-reports');
+      if (fs.existsSync(reportsPath)) {
+        const files = fs.readdirSync(reportsPath);
+        const today = new Date();
+        const weekStart = new Date(today);
+        weekStart.setDate(weekStart.getDate() - weekStart.getDay());
+        weekStart.setHours(0, 0, 0, 0);
+
+        for (const file of files) {
+          if (file.endsWith('.md')) {
+            const filePath = path.join(reportsPath, file);
+            try {
+              const stats = fs.statSync(filePath);
+              if (stats.mtime >= weekStart) {
+                leadsFound++;
+              }
+            } catch (e) {
+              // Skip
+            }
+          }
+        }
+      }
+    } catch (e) {
+      // Ignore
+    }
+
+    res.json({
+      revenue: kpis.revenue,
+      target: kpis.target,
+      currency: kpis.currency || 'EUR',
+      tasksThisWeek,
+      activeAgents,
+      leadsFound
+    });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to load KPIs', details: err.message });
   }
 });
 
@@ -231,7 +525,6 @@ app.post('/api/tasks', (req, res) => {
       return res.status(400).json({ error: 'Missing required fields: title, assignee, priority' });
     }
     
-    // Generate new task ID
     const maxId = tasksData.tasks.reduce((max, t) => {
       const num = parseInt(t.id.replace('TASK-', ''));
       return Math.max(max, num);
@@ -312,7 +605,6 @@ app.get('/api/agent-activity', (req, res) => {
         const content = fs.readFileSync(filePath, 'utf8');
         const stats = fs.statSync(filePath);
         
-        // Extract date from filename (YYYY-MM-DD.md)
         const dateMatch = file.match(/(\d{4}-\d{2}-\d{2})/);
         const date = dateMatch ? dateMatch[1] : file;
         
@@ -328,7 +620,6 @@ app.get('/api/agent-activity', (req, res) => {
     }
   }
   
-  // Sort by date descending, then by agent
   activities.sort((a, b) => {
     if (a.date !== b.date) return b.date.localeCompare(a.date);
     return a.agent.localeCompare(b.agent);
@@ -348,6 +639,37 @@ app.get('/api/strategy', (req, res) => {
   }
 });
 
+// API: Get strategy raw markdown (for editing)
+app.get('/api/strategy/raw', (req, res) => {
+  try {
+    const strategyPath = path.join(WORKSPACE_ROOT, 'strategy.md');
+    const content = fs.readFileSync(strategyPath, 'utf8');
+    res.json({ content });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to load strategy', details: err.message });
+  }
+});
+
+// API: Save strategy markdown
+app.put('/api/strategy', (req, res) => {
+  try {
+    const { content } = req.body;
+    
+    if (content === undefined) {
+      return res.status(400).json({ error: 'Missing required field: content' });
+    }
+    
+    const strategyPath = path.join(WORKSPACE_ROOT, 'strategy.md');
+    fs.writeFileSync(strategyPath, content, 'utf8');
+    
+    // Return rendered HTML
+    const html = marked(content);
+    res.json({ success: true, html, content });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to save strategy', details: err.message });
+  }
+});
+
 // API: Get strategy (rendered HTML)
 app.get('/api/strategy/html', (req, res) => {
   try {
@@ -361,12 +683,17 @@ app.get('/api/strategy/html', (req, res) => {
 });
 
 // API: Get team chat - session transcripts
-// Shows only: First user message (instruction) + Last assistant message (result)
 app.get('/api/team-chat', (req, res) => {
   try {
+    const { agent: agentFilter } = req.query;
     const sessions = [];
     
     for (const [agent, sessionsPath] of Object.entries(SESSION_PATHS)) {
+      // Skip if filtered to a specific agent
+      if (agentFilter && agentFilter !== 'all' && agent !== agentFilter) {
+        continue;
+      }
+
       if (!fs.existsSync(sessionsPath)) continue;
       
       const files = fs.readdirSync(sessionsPath)
@@ -376,7 +703,7 @@ app.get('/api/team-chat', (req, res) => {
           return { file: f, mtime: stat.mtime };
         })
         .sort((a, b) => b.mtime - a.mtime)
-        .slice(0, 20); // Last 20 sessions per agent
+        .slice(0, 20);
       
       for (const { file, mtime } of files) {
         const filePath = path.join(sessionsPath, file);
@@ -397,7 +724,6 @@ app.get('/api/team-chat', (req, res) => {
                 sessionInfo = { ...sessionInfo, ...entry };
               } else if (entry.type === 'message' && entry.message) {
                 const msg = entry.message;
-                // Extract text content from the content array
                 let textContent = '';
                 if (Array.isArray(msg.content)) {
                   for (const item of msg.content) {
@@ -409,7 +735,6 @@ app.get('/api/team-chat', (req, res) => {
                   textContent = msg.content;
                 }
                 
-                // Skip if it's just a tool call JSON or system message
                 if (textContent && !textContent.startsWith('{"type":"toolCall"') && 
                     !textContent.startsWith('{"type":"toolResult"') &&
                     msg.role !== 'system') {
@@ -426,18 +751,15 @@ app.get('/api/team-chat', (req, res) => {
             }
           }
           
-          // Filter to only first user message and last assistant message
           const userMessages = allMessages.filter(m => m.role === 'user');
           const assistantMessages = allMessages.filter(m => m.role === 'assistant');
           
           const filteredMessages = [];
           
-          // First user message (the instruction/task)
           if (userMessages.length > 0) {
             filteredMessages.push(userMessages[0]);
           }
           
-          // Last assistant message (the final result)
           if (assistantMessages.length > 0) {
             filteredMessages.push(assistantMessages[assistantMessages.length - 1]);
           }
@@ -447,7 +769,7 @@ app.get('/api/team-chat', (req, res) => {
               sessionId,
               agent: agent === 'main' ? 'Rawy' : agent,
               timestamp: sessionInfo.timestamp,
-              messages: filteredMessages // Only 2 messages max: first user + last assistant
+              messages: filteredMessages
             });
           }
         } catch (e) {
@@ -456,10 +778,8 @@ app.get('/api/team-chat', (req, res) => {
       }
     }
     
-    // Sort by timestamp descending
     sessions.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
     
-    // Limit to 20 most recent sessions total
     res.json(sessions.slice(0, 20));
   } catch (err) {
     res.status(500).json({ error: 'Failed to load team chat', details: err.message });
@@ -472,4 +792,6 @@ app.listen(PORT, () => {
   console.log(`Agent Activity: http://localhost:${PORT}/api/agent-activity`);
   console.log(`Strategy: http://localhost:${PORT}/api/strategy`);
   console.log(`Team Chat: http://localhost:${PORT}/api/team-chat`);
+  console.log(`Analytics: http://localhost:${PORT}/api/analytics`);
+  console.log(`KPIs: http://localhost:${PORT}/api/kpis`);
 });

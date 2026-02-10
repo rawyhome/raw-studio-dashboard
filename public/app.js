@@ -5,6 +5,9 @@ let currentView = 'tasks';
 let refreshInterval;
 let countdownInterval;
 let countdownValue = 60;
+let currentChatFilter = 'all';
+let expandedMessages = new Set();
+let strategyEditMode = false;
 
 // Initialize app
 document.addEventListener('DOMContentLoaded', () => {
@@ -12,6 +15,7 @@ document.addEventListener('DOMContentLoaded', () => {
   loadView('tasks');
   startAutoRefresh();
   createMobileMenuToggle();
+  updateApprovalBadge();
 });
 
 // Navigation
@@ -54,23 +58,22 @@ async function loadView(view, force = false) {
   const content = document.getElementById('content');
   const title = document.getElementById('page-title');
   
-  // Update title
   const titles = {
     tasks: 'Task Board',
     activity: 'Agent Activity',
     'team-chat': 'Team Chat',
+    analytics: 'Analytics',
     strategy: 'Strategy',
     approvals: 'Approval Queue'
   };
   title.textContent = titles[view] || 'Dashboard';
   
-  // Show loading
   if (!force || content.children.length === 0) {
     content.innerHTML = '<div class="loading"><span class="spinner">⟳</span> Loading...</div>';
   }
   
-  // Load agent status panel (for all views)
   await renderAgentStatusPanel();
+  await updateApprovalBadge();
   
   try {
     switch(view) {
@@ -82,6 +85,9 @@ async function loadView(view, force = false) {
         break;
       case 'team-chat':
         await renderTeamChat(content);
+        break;
+      case 'analytics':
+        await renderAnalytics(content);
         break;
       case 'strategy':
         await renderStrategy(content);
@@ -96,6 +102,21 @@ async function loadView(view, force = false) {
   }
 }
 
+// Update approval badge in sidebar
+async function updateApprovalBadge() {
+  try {
+    const response = await fetch(`${API_BASE}/api/approvals/count?_t=${Date.now()}`);
+    const data = await response.json();
+    const badge = document.getElementById('approval-count');
+    if (badge) {
+      badge.textContent = data.count;
+      badge.style.display = data.count > 0 ? 'inline-block' : 'none';
+    }
+  } catch (err) {
+    console.error('Failed to update approval badge:', err);
+  }
+}
+
 // Task Board
 async function renderTasks(container) {
   const response = await fetch(`${API_BASE}/api/tasks?_t=${Date.now()}`);
@@ -106,7 +127,6 @@ async function renderTasks(container) {
     return;
   }
   
-  // Group by assignee
   const byAssignee = {};
   data.tasks.forEach(task => {
     const assignee = task.assignee || 'unassigned';
@@ -114,14 +134,8 @@ async function renderTasks(container) {
     byAssignee[assignee].push(task);
   });
   
-  // Update approval badge
-  const approvals = data.tasks.filter(t => t.status === 'needs-approval');
-  document.getElementById('approval-count').textContent = approvals.length;
-  document.getElementById('approval-count').style.display = approvals.length ? 'inline-block' : 'none';
-  
   let html = '';
   
-  // Add "New Task" button
   html += `
     <div class="task-actions">
       <button class="btn btn-primary" onclick="showNewTaskModal()">+ New Task</button>
@@ -154,7 +168,6 @@ function renderTaskCard(task, statusOptions) {
   const priorityClass = task.priority || 'medium';
   const statusClass = task.status.replace(/\s+/g, '-');
   
-  // Status change buttons
   const statusButtons = [];
   if (task.status !== 'in-progress') {
     statusButtons.push(`<button class="btn-status btn-start" onclick="updateTaskStatus('${task.id}', 'in-progress')">▶ Start</button>`);
@@ -188,7 +201,6 @@ function renderTaskCard(task, statusOptions) {
 
 // Agent Activity
 async function renderActivity(container) {
-  // Fetch both agent activity and stats
   const [activityResponse, statsResponse] = await Promise.all([
     fetch(`${API_BASE}/api/agent-activity?_t=${Date.now()}`),
     fetch(`${API_BASE}/api/agent-stats?_t=${Date.now()}`)
@@ -199,7 +211,6 @@ async function renderActivity(container) {
   
   let html = '';
   
-  // Render Agent Stats Cards
   html += '<div class="agent-stats-section">';
   html += '<h3 class="task-section-title">📊 Agent Performance</h3>';
   html += '<div class="agent-stats-grid">';
@@ -208,7 +219,6 @@ async function renderActivity(container) {
   agents.forEach(agent => {
     const agentStats = stats[agent] || { tasksCompleted: 0, avgRuntime: 0, successRate: 0, score: 0 };
     const scoreColor = agentStats.score >= 80 ? 'green' : agentStats.score >= 50 ? 'yellow' : 'red';
-    const agentColor = getAgentColor(agent);
     
     html += `
       <div class="agent-stats-card ${agent}">
@@ -245,7 +255,6 @@ async function renderActivity(container) {
   
   html += '</div></div>';
   
-  // Render Activity Timeline
   if (activities.length === 0) {
     html += renderEmptyState('No activity logs found', '🤖');
   } else {
@@ -280,18 +289,125 @@ function renderActivityItem(activity) {
   `;
 }
 
-// Strategy View
+// Strategy View with KPIs and Edit functionality
 async function renderStrategy(container) {
-  const response = await fetch(`${API_BASE}/api/strategy/html?_t=${Date.now()}`);
-  const data = await response.json();
-  
-  container.innerHTML = `
-    <div class="strategy-container">
-      <div class="strategy-content">
-        ${data.html}
+  try {
+    // Load both strategy and KPIs
+    const [strategyResponse, kpisResponse] = await Promise.all([
+      fetch(`${API_BASE}/api/strategy/html?_t=${Date.now()}`),
+      fetch(`${API_BASE}/api/kpis?_t=${Date.now()}`)
+    ]);
+    
+    const strategyData = await strategyResponse.json();
+    const kpis = await kpisResponse.json();
+    
+    let html = '<div class="strategy-container">';
+    
+    // KPI Cards
+    html += '<div class="strategy-kpi-cards">';
+    
+    // Revenue Progress
+    const revenuePercent = Math.min(100, Math.round((kpis.revenue / kpis.target) * 100));
+    html += `
+      <div class="kpi-card">
+        <div class="kpi-card-header">💰 Revenue Progress</div>
+        <div class="kpi-card-value">€${kpis.revenue.toLocaleString()}</div>
+        <div class="kpi-card-subtitle">Target: €${kpis.target.toLocaleString()}</div>
+        <div class="kpi-progress-bar">
+          <div class="kpi-progress-fill ${revenuePercent >= 50 ? 'success' : revenuePercent >= 20 ? 'warning' : ''}" style="width: ${revenuePercent}%"></div>
+        </div>
       </div>
-    </div>
-  `;
+    `;
+    
+    // Tasks This Week
+    html += `
+      <div class="kpi-card">
+        <div class="kpi-card-header">✅ Tasks This Week</div>
+        <div class="kpi-card-value">${kpis.tasksThisWeek}</div>
+        <div class="kpi-card-subtitle">Completed tasks</div>
+      </div>
+    `;
+    
+    // Active Agents
+    html += `
+      <div class="kpi-card">
+        <div class="kpi-card-header">🤖 Active Agents</div>
+        <div class="kpi-card-value">${kpis.activeAgents}</div>
+        <div class="kpi-card-subtitle">In last 24 hours</div>
+      </div>
+    `;
+    
+    // Leads Found
+    html += `
+      <div class="kpi-card">
+        <div class="kpi-card-header">🔍 Leads Found</div>
+        <div class="kpi-card-value">${kpis.leadsFound}</div>
+        <div class="kpi-card-subtitle">Scout reports this week</div>
+      </div>
+    `;
+    
+    html += '</div>'; // End KPI cards
+    
+    // Strategy content with edit button
+    html += '<div class="strategy-content-wrapper">';
+    
+    if (strategyEditMode) {
+      // Edit mode
+      html += `
+        <form class="strategy-edit-form" onsubmit="saveStrategy(event)">
+          <textarea class="strategy-textarea" id="strategy-textarea">${escapeHtml(strategyData.content)}</textarea>
+          <div class="strategy-edit-actions">
+            <button type="button" class="btn" onclick="cancelStrategyEdit()">Cancel</button>
+            <button type="submit" class="btn btn-primary">Save Changes</button>
+          </div>
+        </form>
+      `;
+    } else {
+      // View mode
+      html += `<button class="btn strategy-edit-btn" onclick="enableStrategyEdit()">✏️ Edit</button>`;
+      html += `<div class="strategy-content">${strategyData.html}</div>`;
+    }
+    
+    html += '</div>'; // End strategy content wrapper
+    html += '</div>'; // End strategy container
+    
+    container.innerHTML = html;
+  } catch (err) {
+    container.innerHTML = `<div class="error-state">Error loading strategy: ${err.message}</div>`;
+  }
+}
+
+function enableStrategyEdit() {
+  strategyEditMode = true;
+  loadView('strategy', true);
+}
+
+function cancelStrategyEdit() {
+  strategyEditMode = false;
+  loadView('strategy', true);
+}
+
+async function saveStrategy(event) {
+  event.preventDefault();
+  const content = document.getElementById('strategy-textarea').value;
+  
+  try {
+    const response = await fetch(`${API_BASE}/api/strategy`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content })
+    });
+    
+    if (response.ok) {
+      strategyEditMode = false;
+      loadView('strategy', true);
+    } else {
+      const error = await response.json();
+      alert(`Error: ${error.error}`);
+    }
+  } catch (err) {
+    alert(`Error saving strategy: ${err.message}`);
+  }
 }
 
 // Approvals Queue
@@ -300,10 +416,6 @@ async function renderApprovals(container) {
   const data = await response.json();
   
   const approvals = data.tasks.filter(t => t.status === 'needs-approval');
-  
-  // Update badge count in sidebar
-  document.getElementById('approval-count').textContent = approvals.length;
-  document.getElementById('approval-count').style.display = approvals.length ? 'inline-block' : 'none';
   
   if (approvals.length === 0) {
     container.innerHTML = renderEmptyState('No items waiting for approval', '✅');
@@ -352,18 +464,28 @@ function renderApprovalCard(task) {
   `;
 }
 
-// Team Chat View - Session pairs (First instruction → Last result)
+// Team Chat View with Filters and Expandable Messages
 async function renderTeamChat(container) {
-  const response = await fetch(`${API_BASE}/api/team-chat?_t=${Date.now()}`);
+  const response = await fetch(`${API_BASE}/api/team-chat?agent=${currentChatFilter}&_t=${Date.now()}`);
   const sessions = await response.json();
 
+  // Filter buttons
+  let html = `
+    <div class="chat-filter-bar">
+      <button class="chat-filter-btn agent-all ${currentChatFilter === 'all' ? 'active' : ''}" onclick="setChatFilter('all')">All</button>
+      <button class="chat-filter-btn agent-dev ${currentChatFilter === 'dev' ? 'active' : ''}" onclick="setChatFilter('dev')">💻 Dev</button>
+      <button class="chat-filter-btn agent-scout ${currentChatFilter === 'scout' ? 'active' : ''}" onclick="setChatFilter('scout')">🔍 Scout</button>
+      <button class="chat-filter-btn agent-content ${currentChatFilter === 'content' ? 'active' : ''}" onclick="setChatFilter('content')">✍️ Content</button>
+    </div>
+  `;
+
   if (sessions.length === 0) {
-    container.innerHTML = renderEmptyState('No team conversations found', '💬');
+    html += renderEmptyState('No team conversations found', '💬');
+    container.innerHTML = html;
     return;
   }
 
-  // Build session-pair timeline HTML
-  let html = `
+  html += `
     <div class="unified-chat-container">
       <div class="unified-chat-header">
         <span class="unified-chat-title">💬 Team Chat</span>
@@ -378,19 +500,15 @@ async function renderTeamChat(container) {
     const agentEmoji = getAgentEmoji(agent);
     const sessionTime = session.timestamp ? formatDateTime(session.timestamp) : '';
     
-    // Find instruction (first user message) and result (last assistant message)
     const instruction = session.messages.find(m => m.role === 'user');
     const result = session.messages.find(m => m.role === 'assistant');
     
-    // Session separator line (except for first)
     if (index > 0) {
       html += `<div class="session-separator"></div>`;
     }
     
-    // Session container
-    html += `<div class="session-pair">`;
+    html += `<div class="session-pair" data-session-id="${session.sessionId}">`;
     
-    // Session header with agent and time
     html += `
       <div class="session-pair-header">
         <div class="session-agent-badge ${agentColor}">
@@ -401,9 +519,9 @@ async function renderTeamChat(container) {
       </div>
     `;
     
-    // Instruction bubble (Rawy → Agent)
     if (instruction) {
-      const content = truncateContent(instruction.content, 300);
+      const messageId = `${session.sessionId}-instruction`;
+      const content = renderExpandableContent(instruction.content, messageId, 200);
       html += `
         <div class="session-message instruction">
           <div class="message-avatar agent-rawy">
@@ -415,19 +533,19 @@ async function renderTeamChat(container) {
               <span class="message-arrow">→</span>
               <span class="message-to ${agentColor}">@${agent}</span>
             </div>
-            <div class="message-content">${escapeHtml(content)}</div>
+            <div class="message-content">${content}</div>
           </div>
         </div>
       `;
     }
     
-    // Result bubble (Agent → Rawy)
     if (result) {
-      const content = truncateContent(result.content, 500);
+      const messageId = `${session.sessionId}-result`;
+      const content = renderExpandableContent(result.content, messageId, 300);
       const fileMentions = extractFileMentions(result.content);
       
       html += `
-        <div class="session-message result">
+        <div class="session-message result ${agentColor}">
           <div class="message-avatar ${agentColor}">
             <span class="avatar-emoji">${agentEmoji}</span>
           </div>
@@ -437,7 +555,7 @@ async function renderTeamChat(container) {
               <span class="message-arrow">→</span>
               <span class="message-to agent-rawy">@Rawy</span>
             </div>
-            <div class="message-content">${escapeHtml(content)}</div>
+            <div class="message-content">${content}</div>
             ${fileMentions.length > 0 ? `
               <div class="message-files">
                 ${fileMentions.map(f => `<span class="message-file">📄 ${escapeHtml(f)}</span>`).join('')}
@@ -448,7 +566,7 @@ async function renderTeamChat(container) {
       `;
     }
     
-    html += `</div>`; // Close session-pair
+    html += `</div>`;
   });
 
   html += `
@@ -459,6 +577,200 @@ async function renderTeamChat(container) {
   container.innerHTML = html;
 }
 
+function setChatFilter(filter) {
+  currentChatFilter = filter;
+  loadView('team-chat', true);
+}
+
+function renderExpandableContent(text, messageId, maxLength) {
+  if (text.length <= maxLength) {
+    return escapeHtml(text);
+  }
+  
+  const isExpanded = expandedMessages.has(messageId);
+  const displayText = isExpanded ? text : text.substring(0, maxLength) + '...';
+  const buttonText = isExpanded ? 'Show less' : 'Show more';
+  
+  return `
+    <div class="message-content-truncated" id="content-${messageId}">
+      ${escapeHtml(displayText)}
+      <button class="show-more-btn" onclick="toggleMessage('${messageId}', '${escapeHtml(text).replace(/'/g, "\\'")}', ${maxLength})">
+        ${buttonText}
+      </button>
+    </div>
+  `;
+}
+
+function toggleMessage(messageId, fullText, maxLength) {
+  const contentEl = document.getElementById(`content-${messageId}`);
+  const isExpanded = expandedMessages.has(messageId);
+  
+  if (isExpanded) {
+    expandedMessages.delete(messageId);
+    const truncated = fullText.substring(0, maxLength) + '...';
+    contentEl.innerHTML = `${truncated}<button class="show-more-btn" onclick="toggleMessage('${messageId}', '${fullText.replace(/'/g, "\\'")}', ${maxLength})">Show more</button>`;
+  } else {
+    expandedMessages.add(messageId);
+    contentEl.innerHTML = `${fullText}<button class="show-more-btn" onclick="toggleMessage('${messageId}', '${fullText.replace(/'/g, "\\'")}', ${maxLength})">Show less</button>`;
+  }
+}
+
+// Analytics View
+async function renderAnalytics(container) {
+  try {
+    const response = await fetch(`${API_BASE}/api/analytics?_t=${Date.now()}`);
+    const data = await response.json();
+    
+    let html = '<div class="analytics-container">';
+    
+    // Top row: Sessions, Tokens, Tasks Chart
+    html += '<div class="analytics-grid">';
+    
+    // Sessions Today/This Week
+    html += `
+      <div class="analytics-card">
+        <div class="analytics-card-header">
+          <span class="analytics-card-icon">🗓️</span>
+          Sessions
+        </div>
+        <div class="sessions-stats">
+          <div class="sessions-stat-row">
+            <span class="sessions-stat-label"><span class="sessions-stat-agent dev"></span> Dev</span>
+            <span class="sessions-stat-value">${data.sessionsToday.dev || 0} <small style="color: var(--text-muted); font-size: 0.7rem;">today</small> / ${data.sessionsThisWeek.dev || 0} <small style="color: var(--text-muted); font-size: 0.7rem;">week</small></span>
+          </div>
+          <div class="sessions-stat-row">
+            <span class="sessions-stat-label"><span class="sessions-stat-agent scout"></span> Scout</span>
+            <span class="sessions-stat-value">${data.sessionsToday.scout || 0} <small style="color: var(--text-muted); font-size: 0.7rem;">today</small> / ${data.sessionsThisWeek.scout || 0} <small style="color: var(--text-muted); font-size: 0.7rem;">week</small></span>
+          </div>
+          <div class="sessions-stat-row">
+            <span class="sessions-stat-label"><span class="sessions-stat-agent content"></span> Content</span>
+            <span class="sessions-stat-value">${data.sessionsToday.content || 0} <small style="color: var(--text-muted); font-size: 0.7rem;">today</small> / ${data.sessionsThisWeek.content || 0} <small style="color: var(--text-muted); font-size: 0.7rem;">week</small></span>
+          </div>
+        </div>
+      </div>
+    `;
+    
+    // Tokens
+    const totalTokens = (data.totalTokens.dev || 0) + (data.totalTokens.scout || 0) + (data.totalTokens.content || 0);
+    const maxTokens = Math.max(data.totalTokens.dev || 1, data.totalTokens.scout || 1, data.totalTokens.content || 1);
+    
+    html += `
+      <div class="analytics-card">
+        <div class="analytics-card-header">
+          <span class="analytics-card-icon">🪙</span>
+          Estimated Tokens
+        </div>
+        <div class="tokens-stats">
+          <div class="tokens-total">
+            <div class="tokens-total-value">${totalTokens.toLocaleString()}</div>
+            <div class="tokens-total-label">Total Tokens (~${Math.round(totalTokens / 4).toLocaleString()} chars)</div>
+          </div>
+          <div class="tokens-breakdown">
+            <div class="token-bar-row">
+              <span class="token-bar-label">Dev</span>
+              <div class="token-bar">
+                <div class="token-bar-fill dev" style="width: ${((data.totalTokens.dev || 0) / maxTokens * 100)}%">
+                  <span class="token-bar-value">${((data.totalTokens.dev || 0) / 1000).toFixed(1)}k</span>
+                </div>
+              </div>
+            </div>
+            <div class="token-bar-row">
+              <span class="token-bar-label">Scout</span>
+              <div class="token-bar">
+                <div class="token-bar-fill scout" style="width: ${((data.totalTokens.scout || 0) / maxTokens * 100)}%">
+                  <span class="token-bar-value">${((data.totalTokens.scout || 0) / 1000).toFixed(1)}k</span>
+                </div>
+              </div>
+            </div>
+            <div class="token-bar-row">
+              <span class="token-bar-label">Content</span>
+              <div class="token-bar">
+                <div class="token-bar-fill content" style="width: ${((data.totalTokens.content || 0) / maxTokens * 100)}%">
+                  <span class="token-bar-value">${((data.totalTokens.content || 0) / 1000).toFixed(1)}k</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+    
+    // Tasks per day chart
+    const maxTasks = Math.max(...data.tasksPerDay.map(d => d.count), 1);
+    
+    html += `
+      <div class="analytics-card">
+        <div class="analytics-card-header">
+          <span class="analytics-card-icon">📈</span>
+          Tasks Completed (Last 7 Days)
+        </div>
+        <div class="tasks-chart">
+          ${data.tasksPerDay.map(day => `
+            <div class="chart-bar-wrapper">
+              <div class="chart-bar" style="height: ${(day.count / maxTasks * 100)}%">
+                ${day.count > 0 ? `<span class="chart-bar-value">${day.count}</span>` : ''}
+              </div>
+              <span class="chart-bar-label">${day.day}</span>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+    
+    html += '</div>'; // End analytics-grid
+    
+    // Agent Comparison Table
+    html += `
+      <div class="comparison-table-wrapper">
+        <table class="comparison-table">
+          <thead>
+            <tr>
+              <th>Agent</th>
+              <th>Sessions</th>
+              <th>Avg Runtime</th>
+              <th>Success Rate</th>
+              <th>Score</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${data.agentComparison.map(agent => {
+              const scoreClass = agent.score >= 80 ? 'high' : agent.score >= 50 ? 'medium' : 'low';
+              return `
+                <tr>
+                  <td>
+                    <div class="comparison-agent">
+                      <span class="comparison-agent-emoji">${getAgentEmoji(agent.agent)}</span>
+                      <span>${agent.agent.charAt(0).toUpperCase() + agent.agent.slice(1)}</span>
+                    </div>
+                  </td>
+                  <td>${agent.sessions}</td>
+                  <td>${formatDuration(agent.avgRuntime)}</td>
+                  <td>${agent.successRate}%</td>
+                  <td>
+                    <div class="comparison-score">
+                      <span class="comparison-score-value ${scoreClass}">${agent.score}</span>
+                      <div class="comparison-score-bar">
+                        <div class="comparison-score-fill ${scoreClass}" style="width: ${agent.score}%"></div>
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+    
+    html += '</div>'; // End analytics-container
+    
+    container.innerHTML = html;
+  } catch (err) {
+    container.innerHTML = `<div class="error-state">Error loading analytics: ${err.message}</div>`;
+  }
+}
+
+// Helper Functions
 function getAgentColorClass(agent) {
   const colorClasses = {
     'rawy': 'agent-rawy',
@@ -472,34 +784,13 @@ function getAgentColorClass(agent) {
 
 function extractFileMentions(text) {
   const files = [];
-  // Match file paths like /path/to/file.ext or file.ext
   const fileRegex = /(?:\/|\s|^)([\w\-\.\/]+\.(?:js|ts|json|md|css|html|py|txt|yml|yaml|sh|jsx|tsx|vue))(?=\s|$|["'\n])/gi;
   let match;
   while ((match = fileRegex.exec(text)) !== null) {
     const file = match[1].split('/').pop();
     if (!files.includes(file)) files.push(file);
   }
-  return files.slice(0, 3); // Limit to 3 files
-}
-
-function truncateContent(text, maxLength) {
-  if (text.length <= maxLength) return text;
-  return text.substring(0, maxLength) + '...';
-}
-
-function formatTime(isoStr) {
-  if (!isoStr) return '';
-  const date = new Date(isoStr);
-  return date.toLocaleTimeString('en-US', {
-    hour: '2-digit',
-    minute: '2-digit'
-  });
-}
-
-function formatDuration(seconds) {
-  if (seconds < 60) return `${seconds}s`;
-  if (seconds < 3600) return `${Math.floor(seconds / 60)}m`;
-  return `${Math.floor(seconds / 3600)}h ${Math.floor((seconds % 3600) / 60)}m`;
+  return files.slice(0, 3);
 }
 
 function getAgentEmoji(agent) {
@@ -548,6 +839,12 @@ function formatDateTime(isoStr) {
   });
 }
 
+function formatDuration(seconds) {
+  if (seconds < 60) return `${seconds}s`;
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}m`;
+  return `${Math.floor(seconds / 3600)}h ${Math.floor((seconds % 3600) / 60)}m`;
+}
+
 function escapeHtml(text) {
   if (!text) return '';
   const div = document.createElement('div');
@@ -575,22 +872,19 @@ function updateLastUpdated() {
 
 // Auto-refresh
 function startAutoRefresh() {
-  // Clear any existing intervals to prevent duplicates
   if (refreshInterval) clearInterval(refreshInterval);
   if (countdownInterval) clearInterval(countdownInterval);
   
-  // Main refresh interval - reloads data every 60 seconds
   refreshInterval = setInterval(() => {
     console.log('[Auto-refresh] Reloading view:', currentView);
     loadView(currentView, true);
     resetCountdown();
   }, 60000);
   
-  // Countdown interval - updates the UI every second
   countdownInterval = setInterval(() => {
     countdownValue--;
     if (countdownValue <= 0) {
-      countdownValue = 60; // Reset happens via the main interval, but sync here too
+      countdownValue = 60;
     }
     const countdownEl = document.getElementById('countdown');
     if (countdownEl) {
@@ -605,16 +899,14 @@ function resetCountdown() {
   if (countdownEl) {
     countdownEl.textContent = countdownValue;
   }
-  console.log('[Auto-refresh] Countdown reset to 60s');
 }
 
-// Render Agent Status Panel (top of every page)
+// Render Agent Status Panel
 async function renderAgentStatusPanel() {
   try {
     const response = await fetch(`${API_BASE}/api/agent-status?_t=${Date.now()}`);
     const statuses = await response.json();
     
-    // Remove existing panel if any
     const existingPanel = document.getElementById('agent-status-panel');
     if (existingPanel) existingPanel.remove();
     
@@ -657,7 +949,6 @@ async function renderAgentStatusPanel() {
     html += '</div>';
     panel.innerHTML = html;
     
-    // Insert after header, before main content
     const main = document.querySelector('.main-content');
     if (main && main.parentNode) {
       main.parentNode.insertBefore(panel, main);
@@ -679,7 +970,6 @@ async function updateTaskStatus(taskId, status) {
     });
     
     if (response.ok) {
-      // Refresh the current view
       loadView(currentView, true);
     } else {
       const error = await response.json();
@@ -692,7 +982,6 @@ async function updateTaskStatus(taskId, status) {
 
 // Show New Task Modal
 function showNewTaskModal() {
-  // Remove existing modal if any
   const existingModal = document.getElementById('new-task-modal');
   if (existingModal) existingModal.remove();
   
