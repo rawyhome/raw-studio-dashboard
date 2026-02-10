@@ -786,10 +786,84 @@ app.get('/api/team-chat', (req, res) => {
   }
 });
 
+// API: Get recent activity for dashboard
+app.get('/api/activity', (req, res) => {
+  try {
+    const activities = [];
+    const ONE_DAY = 24 * 60 * 60 * 1000;
+    const now = Date.now();
+    
+    // Read from agent session files
+    const agentSessions = {
+      dev: '/Users/rawy/.openclaw/agents/dev/sessions',
+      scout: '/Users/rawy/.openclaw/agents/scout/sessions',
+      content: '/Users/rawy/.openclaw/agents/content/sessions'
+    };
+    
+    for (const [agent, sessionsPath] of Object.entries(agentSessions)) {
+      try {
+        if (!fs.existsSync(sessionsPath)) continue;
+        
+        const files = fs.readdirSync(sessionsPath)
+          .filter(f => f.endsWith('.jsonl') && !f.includes('.lock') && !f.includes('.deleted'))
+          .map(f => ({
+            file: f,
+            path: path.join(sessionsPath, f),
+            stats: fs.statSync(path.join(sessionsPath, f))
+          }))
+          .sort((a, b) => b.stats.mtimeMs - a.stats.mtimeMs)
+          .slice(0, 5);
+        
+        for (const { file, path: filePath, stats } of files) {
+          try {
+            const content = fs.readFileSync(filePath, 'utf8');
+            const lines = content.split('\n').filter(l => l.trim());
+            
+            // Get first user message as activity description
+            let description = 'Session activity';
+            let timestamp = stats.mtime.toISOString();
+            
+            for (const line of lines) {
+              try {
+                const entry = JSON.parse(line);
+                if (entry.type === 'message' && entry.message?.role === 'user') {
+                  const text = typeof entry.message.content === 'string' 
+                    ? entry.message.content 
+                    : JSON.stringify(entry.message.content);
+                  // Truncate and clean
+                  description = text.split('\n')[0].substring(0, 60);
+                  if (description.length === 60) description += '...';
+                  if (entry.timestamp) timestamp = entry.timestamp;
+                  break;
+                }
+              } catch (e) {}
+            }
+            
+            activities.push({
+              agent,
+              timestamp,
+              description,
+              sessionId: file.replace('.jsonl', '')
+            });
+          } catch (e) {}
+        }
+      } catch (e) {}
+    }
+    
+    // Sort by timestamp desc and take last 10
+    activities.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+    res.json(activities.slice(0, 10));
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to load activity', details: err.message });
+  }
+});
+
 app.listen(PORT, () => {
   console.log(`CEO Dashboard running at http://localhost:${PORT}`);
+  console.log(`Dashboard: http://localhost:${PORT}`);
   console.log(`Tasks: http://localhost:${PORT}/api/tasks`);
   console.log(`Agent Activity: http://localhost:${PORT}/api/agent-activity`);
+  console.log(`Recent Activity: http://localhost:${PORT}/api/activity`);
   console.log(`Strategy: http://localhost:${PORT}/api/strategy`);
   console.log(`Team Chat: http://localhost:${PORT}/api/team-chat`);
   console.log(`Analytics: http://localhost:${PORT}/api/analytics`);

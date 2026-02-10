@@ -1,22 +1,41 @@
 // Raw Studio CEO Dashboard - Main App
 
 const API_BASE = '';
-let currentView = 'tasks';
+let currentView = 'dashboard';
 let refreshInterval;
 let countdownInterval;
 let countdownValue = 60;
 let currentChatFilter = 'all';
 let expandedMessages = new Set();
+let expandedTasks = new Set();
 let strategyEditMode = false;
+let strategyExpanded = false;
 
 // Initialize app
 document.addEventListener('DOMContentLoaded', () => {
   initNavigation();
-  loadView('tasks');
+  initClock();
+  loadView('dashboard');
   startAutoRefresh();
   createMobileMenuToggle();
-  updateApprovalBadge();
 });
+
+// Clock
+function initClock() {
+  const updateClock = () => {
+    const now = new Date();
+    const timeStr = now.toLocaleTimeString('en-US', {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false
+    });
+    const clockEl = document.getElementById('current-time');
+    if (clockEl) clockEl.textContent = timeStr;
+  };
+  updateClock();
+  setInterval(updateClock, 1000);
+}
 
 // Navigation
 function initNavigation() {
@@ -59,12 +78,10 @@ async function loadView(view, force = false) {
   const title = document.getElementById('page-title');
   
   const titles = {
+    dashboard: 'Dashboard',
     tasks: 'Task Board',
-    activity: 'Agent Activity',
     'team-chat': 'Team Chat',
-    analytics: 'Analytics',
-    strategy: 'Strategy',
-    approvals: 'Approval Queue'
+    analytics: 'Analytics'
   };
   title.textContent = titles[view] || 'Dashboard';
   
@@ -73,27 +90,20 @@ async function loadView(view, force = false) {
   }
   
   await renderAgentStatusPanel();
-  await updateApprovalBadge();
   
   try {
     switch(view) {
-      case 'tasks':
-        await renderTasks(content);
+      case 'dashboard':
+        await renderDashboard(content);
         break;
-      case 'activity':
-        await renderActivity(content);
+      case 'tasks':
+        await renderKanbanBoard(content);
         break;
       case 'team-chat':
         await renderTeamChat(content);
         break;
       case 'analytics':
         await renderAnalytics(content);
-        break;
-      case 'strategy':
-        await renderStrategy(content);
-        break;
-      case 'approvals':
-        await renderApprovals(content);
         break;
     }
     updateLastUpdated();
@@ -102,289 +112,167 @@ async function loadView(view, force = false) {
   }
 }
 
-// Update approval badge in sidebar
-async function updateApprovalBadge() {
+// ========== DASHBOARD VIEW ==========
+
+async function renderDashboard(container) {
   try {
-    const response = await fetch(`${API_BASE}/api/approvals/count?_t=${Date.now()}`);
-    const data = await response.json();
-    const badge = document.getElementById('approval-count');
-    if (badge) {
-      badge.textContent = data.count;
-      badge.style.display = data.count > 0 ? 'inline-block' : 'none';
-    }
-  } catch (err) {
-    console.error('Failed to update approval badge:', err);
-  }
-}
-
-// Task Board
-async function renderTasks(container) {
-  const response = await fetch(`${API_BASE}/api/tasks?_t=${Date.now()}`);
-  const data = await response.json();
-  
-  if (!data.tasks || data.tasks.length === 0) {
-    container.innerHTML = renderEmptyState('No tasks found', '📋');
-    return;
-  }
-  
-  const byAssignee = {};
-  data.tasks.forEach(task => {
-    const assignee = task.assignee || 'unassigned';
-    if (!byAssignee[assignee]) byAssignee[assignee] = [];
-    byAssignee[assignee].push(task);
-  });
-  
-  let html = '';
-  
-  html += `
-    <div class="task-actions">
-      <button class="btn btn-primary" onclick="showNewTaskModal()">+ New Task</button>
-    </div>
-  `;
-  
-  const assigneeOrder = ['dev', 'scout', 'content', 'rawy', 'marco', 'unassigned'];
-  
-  assigneeOrder.forEach(assignee => {
-    if (!byAssignee[assignee]) return;
-    const tasks = byAssignee[assignee];
-    
-    html += `
-      <div class="task-section">
-        <h3 class="task-section-title">
-          ${getAgentEmoji(assignee)} ${assignee.charAt(0).toUpperCase() + assignee.slice(1)}
-          <span class="count">${tasks.length}</span>
-        </h3>
-        <div class="task-grid">
-          ${tasks.map(task => renderTaskCard(task, data.statusOptions)).join('')}
-        </div>
-      </div>
-    `;
-  });
-  
-  container.innerHTML = html;
-}
-
-function renderTaskCard(task, statusOptions) {
-  const priorityClass = task.priority || 'medium';
-  const statusClass = task.status.replace(/\s+/g, '-');
-  
-  const statusButtons = [];
-  if (task.status !== 'in-progress') {
-    statusButtons.push(`<button class="btn-status btn-start" onclick="updateTaskStatus('${task.id}', 'in-progress')">▶ Start</button>`);
-  }
-  if (task.status !== 'done') {
-    statusButtons.push(`<button class="btn-status btn-done" onclick="updateTaskStatus('${task.id}', 'done')">✓ Done</button>`);
-  }
-  if (task.status !== 'needs-approval') {
-    statusButtons.push(`<button class="btn-status btn-approval" onclick="updateTaskStatus('${task.id}', 'needs-approval')">👁 Needs Approval</button>`);
-  }
-  
-  return `
-    <div class="task-card" data-task-id="${task.id}">
-      <div class="task-header">
-        <span class="task-id">${task.id}</span>
-        <span class="task-priority ${priorityClass}">${task.priority}</span>
-      </div>
-      <h4 class="task-title">${escapeHtml(task.title)}</h4>
-      <span class="task-status ${statusClass}">${formatStatus(task.status)}</span>
-      <div class="task-meta">
-        ${task.deadline ? `<span class="task-meta-item">📅 ${formatDate(task.deadline)}</span>` : ''}
-        ${task.created ? `<span class="task-meta-item">🕐 ${formatDate(task.created)}</span>` : ''}
-      </div>
-      ${task.description ? `<p class="task-description">${escapeHtml(task.description)}</p>` : ''}
-      <div class="task-actions-row">
-        ${statusButtons.join('')}
-      </div>
-    </div>
-  `;
-}
-
-// Agent Activity
-async function renderActivity(container) {
-  const [activityResponse, statsResponse] = await Promise.all([
-    fetch(`${API_BASE}/api/agent-activity?_t=${Date.now()}`),
-    fetch(`${API_BASE}/api/agent-stats?_t=${Date.now()}`)
-  ]);
-  
-  const activities = await activityResponse.json();
-  const stats = await statsResponse.json();
-  
-  let html = '';
-  
-  html += '<div class="agent-stats-section">';
-  html += '<h3 class="task-section-title">📊 Agent Performance</h3>';
-  html += '<div class="agent-stats-grid">';
-  
-  const agents = ['dev', 'scout', 'content'];
-  agents.forEach(agent => {
-    const agentStats = stats[agent] || { tasksCompleted: 0, avgRuntime: 0, successRate: 0, score: 0 };
-    const scoreColor = agentStats.score >= 80 ? 'green' : agentStats.score >= 50 ? 'yellow' : 'red';
-    
-    html += `
-      <div class="agent-stats-card ${agent}">
-        <div class="agent-stats-header">
-          <span class="agent-stats-emoji">${getAgentEmoji(agent)}</span>
-          <span class="agent-stats-name">${agent.charAt(0).toUpperCase() + agent.slice(1)}</span>
-        </div>
-        <div class="agent-stats-score ${scoreColor}">
-          <span class="score-value">${agentStats.score}</span>
-          <span class="score-label">Score</span>
-        </div>
-        <div class="agent-stats-bar">
-          <div class="progress-bar">
-            <div class="progress-fill ${scoreColor}" style="width: ${agentStats.score}%"></div>
-          </div>
-        </div>
-        <div class="agent-stats-details">
-          <div class="stat-item">
-            <span class="stat-value">${agentStats.tasksCompleted}</span>
-            <span class="stat-label">Tasks</span>
-          </div>
-          <div class="stat-item">
-            <span class="stat-value">${formatDuration(agentStats.avgRuntime)}</span>
-            <span class="stat-label">Avg Time</span>
-          </div>
-          <div class="stat-item">
-            <span class="stat-value">${agentStats.successRate}%</span>
-            <span class="stat-label">Success</span>
-          </div>
-        </div>
-      </div>
-    `;
-  });
-  
-  html += '</div></div>';
-  
-  if (activities.length === 0) {
-    html += renderEmptyState('No activity logs found', '🤖');
-  } else {
-    html += '<h3 class="task-section-title">📝 Recent Activity</h3>';
-    html += '<div class="activity-timeline">';
-    html += activities.map(activity => renderActivityItem(activity)).join('');
-    html += '</div>';
-  }
-  
-  container.innerHTML = html;
-}
-
-function renderActivityItem(activity) {
-  const lines = activity.content.split('\n').filter(l => l.trim());
-  const title = lines[0] || 'Activity Log';
-  const preview = lines.slice(1, 5).join('\n');
-  
-  return `
-    <div class="activity-item">
-      <div class="activity-avatar ${activity.agent}">${getAgentEmoji(activity.agent)}</div>
-      <div class="activity-content">
-        <div class="activity-header">
-          <span class="activity-agent">${activity.agent}</span>
-          <time class="activity-date">${formatDateTime(activity.lastModified)}</time>
-        </div>
-        <div class="activity-body">
-          <h3>${escapeHtml(title.replace(/^#+\s*/, ''))}</h3>
-          <pre style="white-space: pre-wrap; font-family: inherit;">${escapeHtml(preview)}${lines.length > 5 ? '\n...' : ''}</pre>
-        </div>
-      </div>
-    </div>
-  `;
-}
-
-// Strategy View with KPIs and Edit functionality
-async function renderStrategy(container) {
-  try {
-    // Load both strategy and KPIs
-    const [strategyResponse, kpisResponse] = await Promise.all([
+    const [tasksRes, activityRes, strategyRes, kpisRes] = await Promise.all([
+      fetch(`${API_BASE}/api/tasks?_t=${Date.now()}`),
+      fetch(`${API_BASE}/api/activity?_t=${Date.now()}`),
       fetch(`${API_BASE}/api/strategy/html?_t=${Date.now()}`),
       fetch(`${API_BASE}/api/kpis?_t=${Date.now()}`)
     ]);
     
-    const strategyData = await strategyResponse.json();
-    const kpis = await kpisResponse.json();
+    const tasksData = await tasksRes.json();
+    const activities = await activityRes.json();
+    const strategyData = await strategyRes.json();
+    const kpis = await kpisRes.json();
     
-    let html = '<div class="strategy-container">';
+    // Calculate stats
+    const today = new Date().toISOString().split('T')[0];
+    const tasksCompletedToday = tasksData.tasks.filter(t => 
+      t.status === 'done' && t.created === today
+    ).length;
     
-    // KPI Cards
-    html += '<div class="strategy-kpi-cards">';
+    // Count active sessions (files < 24h old)
+    let activeSessions = 0;
+    const agentSessions = {
+      dev: '/Users/rawy/.openclaw/agents/dev/sessions',
+      scout: '/Users/rawy/.openclaw/agents/scout/sessions',
+      content: '/Users/rawy/.openclaw/agents/content/sessions'
+    };
     
-    // Revenue Progress
-    const revenuePercent = Math.min(100, Math.round((kpis.revenue / kpis.target) * 100));
+    let html = '<div class="dashboard-container">';
+    
+    // Middle section - Two columns
+    html += '<div class="dashboard-middle">';
+    
+    // Left: Recent Activity
     html += `
-      <div class="kpi-card">
-        <div class="kpi-card-header">💰 Revenue Progress</div>
-        <div class="kpi-card-value">€${kpis.revenue.toLocaleString()}</div>
-        <div class="kpi-card-subtitle">Target: €${kpis.target.toLocaleString()}</div>
-        <div class="kpi-progress-bar">
-          <div class="kpi-progress-fill ${revenuePercent >= 50 ? 'success' : revenuePercent >= 20 ? 'warning' : ''}" style="width: ${revenuePercent}%"></div>
+      <div class="activity-feed">
+        <div class="activity-feed-header">
+          📝 Recent Activity
+        </div>
+        <div class="activity-feed-list">
+          ${activities.length === 0 
+            ? '<div class="activity-empty">No recent activity</div>'
+            : activities.map(a => `
+              <div class="activity-item">
+                <span class="activity-timestamp">${formatTime(a.timestamp)}</span>
+                <span class="activity-agent-icon">${getAgentEmoji(a.agent)}</span>
+                <span class="activity-description">${escapeHtml(a.description)}</span>
+              </div>
+            `).join('')
+          }
         </div>
       </div>
     `;
     
-    // Tasks This Week
+    // Right: Action Items
+    const actionItems = tasksData.tasks.filter(t => 
+      t.status === 'needs-approval' || t.status === 'blocked'
+    );
+    
     html += `
-      <div class="kpi-card">
-        <div class="kpi-card-header">✅ Tasks This Week</div>
-        <div class="kpi-card-value">${kpis.tasksThisWeek}</div>
-        <div class="kpi-card-subtitle">Completed tasks</div>
+      <div class="action-items">
+        <div class="action-items-header">
+          🚨 Action Items
+        </div>
+        <div class="action-items-list">
+          ${actionItems.length === 0
+            ? '<div class="activity-empty">No action items</div>'
+            : actionItems.map(item => `
+              <div class="action-item">
+                <span class="action-item-type">${item.status === 'blocked' ? 'Blocked' : 'Needs Approval'}</span>
+                <div class="action-item-content">
+                  <div class="action-item-title">${escapeHtml(item.title)}</div>
+                  <div class="action-item-meta">${getAgentEmoji(item.assignee)} ${item.assignee} • ${item.id}</div>
+                </div>
+                <div class="action-item-actions">
+                  <button class="btn-action btn-action-approve" onclick="updateTaskStatus('${item.id}', 'done')" title="Approve">✅</button>
+                  <button class="btn-action btn-action-reject" onclick="updateTaskStatus('${item.id}', 'queued')" title="Reject">❌</button>
+                </div>
+              </div>
+            `).join('')
+          }
+        </div>
       </div>
     `;
     
-    // Active Agents
+    html += '</div>'; // End middle section
+    
+    // Bottom: Stats
+    html += '<div class="dashboard-stats">';
+    
     html += `
-      <div class="kpi-card">
-        <div class="kpi-card-header">🤖 Active Agents</div>
-        <div class="kpi-card-value">${kpis.activeAgents}</div>
-        <div class="kpi-card-subtitle">In last 24 hours</div>
+      <div class="stat-card">
+        <div class="stat-card-value">${tasksCompletedToday}</div>
+        <div class="stat-card-label">Tasks Completed Today</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-card-value">${kpis.activeAgents}</div>
+        <div class="stat-card-label">Active Agents</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-card-value">See Cron</div>
+        <div class="stat-card-label">Next Scheduled Job</div>
       </div>
     `;
     
-    // Leads Found
+    html += '</div>'; // End stats
+    
+    // Collapsible Strategy Panel
     html += `
-      <div class="kpi-card">
-        <div class="kpi-card-header">🔍 Leads Found</div>
-        <div class="kpi-card-value">${kpis.leadsFound}</div>
-        <div class="kpi-card-subtitle">Scout reports this week</div>
-      </div>
-    `;
-    
-    html += '</div>'; // End KPI cards
-    
-    // Strategy content with edit button
-    html += '<div class="strategy-content-wrapper">';
-    
-    if (strategyEditMode) {
-      // Edit mode
-      html += `
-        <form class="strategy-edit-form" onsubmit="saveStrategy(event)">
-          <textarea class="strategy-textarea" id="strategy-textarea">${escapeHtml(strategyData.content)}</textarea>
-          <div class="strategy-edit-actions">
-            <button type="button" class="btn" onclick="cancelStrategyEdit()">Cancel</button>
-            <button type="submit" class="btn btn-primary">Save Changes</button>
+      <div class="strategy-panel ${strategyExpanded ? 'expanded' : ''}" id="strategy-panel">
+        <div class="strategy-panel-header" onclick="toggleStrategyPanel()">
+          <span class="strategy-panel-title">🎯 Strategy</span>
+          <span class="strategy-panel-arrow">▶</span>
+        </div>
+        <div class="strategy-panel-content">
+          <div class="strategy-panel-inner">
+            ${strategyEditMode ? `
+              <form class="strategy-edit-form" onsubmit="saveStrategy(event)">
+                <textarea class="strategy-textarea" id="strategy-textarea">${escapeHtml(strategyData.content)}</textarea>
+                <div class="strategy-edit-actions">
+                  <button type="button" class="btn" onclick="cancelStrategyEdit()">Cancel</button>
+                  <button type="submit" class="btn btn-primary">Save Changes</button>
+                </div>
+              </form>
+            ` : `
+              <div class="strategy-panel-actions">
+                <button class="btn" onclick="enableStrategyEdit()">✏️ Edit</button>
+              </div>
+              <div class="strategy-content">${strategyData.html}</div>
+            `}
           </div>
-        </form>
-      `;
-    } else {
-      // View mode
-      html += `<button class="btn strategy-edit-btn" onclick="enableStrategyEdit()">✏️ Edit</button>`;
-      html += `<div class="strategy-content">${strategyData.html}</div>`;
-    }
+        </div>
+      </div>
+    `;
     
-    html += '</div>'; // End strategy content wrapper
-    html += '</div>'; // End strategy container
+    html += '</div>'; // End dashboard container
     
     container.innerHTML = html;
   } catch (err) {
-    container.innerHTML = `<div class="error-state">Error loading strategy: ${err.message}</div>`;
+    container.innerHTML = `<div class="error-state">Error loading dashboard: ${err.message}</div>`;
+  }
+}
+
+function toggleStrategyPanel() {
+  strategyExpanded = !strategyExpanded;
+  const panel = document.getElementById('strategy-panel');
+  if (panel) {
+    panel.classList.toggle('expanded', strategyExpanded);
   }
 }
 
 function enableStrategyEdit() {
   strategyEditMode = true;
-  loadView('strategy', true);
+  loadView('dashboard', true);
 }
 
 function cancelStrategyEdit() {
   strategyEditMode = false;
-  loadView('strategy', true);
+  loadView('dashboard', true);
 }
 
 async function saveStrategy(event) {
@@ -400,7 +288,7 @@ async function saveStrategy(event) {
     
     if (response.ok) {
       strategyEditMode = false;
-      loadView('strategy', true);
+      loadView('dashboard', true);
     } else {
       const error = await response.json();
       alert(`Error: ${error.error}`);
@@ -410,66 +298,117 @@ async function saveStrategy(event) {
   }
 }
 
-// Approvals Queue
-async function renderApprovals(container) {
+// ========== KANBAN BOARD VIEW ==========
+
+async function renderKanbanBoard(container) {
   const response = await fetch(`${API_BASE}/api/tasks?_t=${Date.now()}`);
   const data = await response.json();
   
-  const approvals = data.tasks.filter(t => t.status === 'needs-approval');
+  const columns = {
+    queued: { title: 'Queued', class: 'queued', tasks: [] },
+    'in-progress': { title: 'In Progress', class: 'in-progress', tasks: [] },
+    done: { title: 'Done', class: 'done', tasks: [] },
+    'needs-approval': { title: 'Needs Approval', class: 'needs-approval', tasks: [] }
+  };
   
-  if (approvals.length === 0) {
-    container.innerHTML = renderEmptyState('No items waiting for approval', '✅');
-    return;
-  }
+  data.tasks.forEach(task => {
+    const statusKey = task.status.replace(/\s+/g, '-');
+    if (columns[statusKey]) {
+      columns[statusKey].tasks.push(task);
+    } else {
+      columns.queued.tasks.push(task);
+    }
+  });
   
-  let html = '';
-  
-  html += `
-    <div class="task-section">
-      <h3 class="task-section-title">
-        🚨 Needs Your Approval
-        <span class="count">${approvals.length}</span>
-      </h3>
-      <div class="task-grid">
-        ${approvals.map(task => renderApprovalCard(task)).join('')}
-      </div>
+  let html = `
+    <div class="kanban-actions">
+      <button class="btn btn-primary" onclick="showNewTaskModal()">+ New Task</button>
     </div>
+    <div class="kanban-board">
   `;
   
+  for (const [key, column] of Object.entries(columns)) {
+    html += `
+      <div class="kanban-column">
+        <div class="kanban-column-header ${column.class}">
+          <span>${column.title}</span>
+          <span class="kanban-column-count">${column.tasks.length}</span>
+        </div>
+        <div class="kanban-column-body">
+          ${column.tasks.length === 0 
+            ? '<div class="kanban-empty">No tasks</div>'
+            : column.tasks.map(task => renderKanbanCard(task)).join('')
+          }
+        </div>
+      </div>
+    `;
+  }
+  
+  html += '</div>';
   container.innerHTML = html;
 }
 
-function renderApprovalCard(task) {
+function renderKanbanCard(task) {
+  const isExpanded = expandedTasks.has(task.id);
   const priorityClass = task.priority || 'medium';
+  const assigneeClass = task.assignee || 'ops';
+  
+  // Determine next status buttons
+  const nextButtons = [];
+  if (task.status === 'queued') {
+    nextButtons.push(`<button class="kanban-card-btn to-progress" onclick="updateTaskStatus('${task.id}', 'in-progress')">▶ In Progress</button>`);
+  }
+  if (task.status === 'in-progress') {
+    nextButtons.push(`<button class="kanban-card-btn to-done" onclick="updateTaskStatus('${task.id}', 'done')">✓ Done</button>`);
+    nextButtons.push(`<button class="kanban-card-btn to-approval" onclick="updateTaskStatus('${task.id}', 'needs-approval')">👁 Needs Approval</button>`);
+  }
+  if (task.status === 'needs-approval') {
+    nextButtons.push(`<button class="kanban-card-btn to-done" onclick="updateTaskStatus('${task.id}', 'done')">✓ Approve</button>`);
+    nextButtons.push(`<button class="kanban-card-btn" onclick="updateTaskStatus('${task.id}', 'queued')">↩ Reject</button>`);
+  }
   
   return `
-    <div class="task-card approval-card" data-task-id="${task.id}">
-      <div class="task-header">
-        <span class="task-id">${task.id}</span>
-        <span class="task-priority ${priorityClass}">${task.priority}</span>
+    <div class="kanban-card ${isExpanded ? 'expanded' : ''}" data-task-id="${task.id}">
+      <div class="kanban-card-header" onclick="toggleTaskExpand('${task.id}')">
+        <span class="kanban-card-title">${escapeHtml(task.title)}</span>
+        <span class="kanban-card-priority ${priorityClass}"></span>
       </div>
-      <h4 class="task-title">${escapeHtml(task.title)}</h4>
-      <span class="task-status needs-approval">Needs Approval</span>
-      <div class="task-meta">
-        ${task.assignee ? `<span class="task-meta-item">👤 ${task.assignee}</span>` : ''}
-        ${task.created ? `<span class="task-meta-item">🕐 ${formatDate(task.created)}</span>` : ''}
+      <div class="kanban-card-meta">
+        <span class="kanban-card-assignee ${assigneeClass}">${getAgentEmoji(task.assignee)} ${task.assignee || 'Unassigned'}</span>
+        <span class="kanban-card-date">${formatDate(task.created)}</span>
       </div>
-      ${task.description ? `<p class="task-description">${escapeHtml(task.description)}</p>` : ''}
-      <div class="approval-actions">
-        <button class="btn-approve" onclick="updateTaskStatus('${task.id}', 'approved')">✅ Approve</button>
-        <button class="btn-reject" onclick="updateTaskStatus('${task.id}', 'rejected')">❌ Reject</button>
-        <button class="btn-revise" onclick="updateTaskStatus('${task.id}', 'queued')">✏️ Revise</button>
-      </div>
+      ${isExpanded ? `
+        <div class="kanban-card-expanded">
+          ${task.description ? `<div class="kanban-card-description">${escapeHtml(task.description)}</div>` : ''}
+          ${task.deadline ? `<div class="kanban-card-deadline">📅 Deadline: ${formatDate(task.deadline)}</div>` : ''}
+          <div class="kanban-card-actions">
+            ${nextButtons.join('')}
+          </div>
+        </div>
+      ` : ''}
     </div>
   `;
 }
 
-// Team Chat View with Filters and Expandable Messages
+function toggleTaskExpand(taskId) {
+  if (expandedTasks.has(taskId)) {
+    expandedTasks.delete(taskId);
+  } else {
+    expandedTasks.add(taskId);
+  }
+  // Re-render current view to show/hide expanded content
+  if (currentView === 'tasks') {
+    const content = document.getElementById('content');
+    renderKanbanBoard(content);
+  }
+}
+
+// ========== TEAM CHAT VIEW ==========
+
 async function renderTeamChat(container) {
   const response = await fetch(`${API_BASE}/api/team-chat?agent=${currentChatFilter}&_t=${Date.now()}`);
   const sessions = await response.json();
 
-  // Filter buttons
   let html = `
     <div class="chat-filter-bar">
       <button class="chat-filter-btn agent-all ${currentChatFilter === 'all' ? 'active' : ''}" onclick="setChatFilter('all')">All</button>
@@ -615,15 +554,66 @@ function toggleMessage(messageId, fullText, maxLength) {
   }
 }
 
-// Analytics View
+// ========== ANALYTICS VIEW ==========
+
 async function renderAnalytics(container) {
   try {
-    const response = await fetch(`${API_BASE}/api/analytics?_t=${Date.now()}`);
-    const data = await response.json();
+    const [analyticsRes, kpisRes] = await Promise.all([
+      fetch(`${API_BASE}/api/analytics?_t=${Date.now()}`),
+      fetch(`${API_BASE}/api/kpis?_t=${Date.now()}`)
+    ]);
+    
+    const data = await analyticsRes.json();
+    const kpis = await kpisRes.json();
     
     let html = '<div class="analytics-container">';
     
-    // Top row: Sessions, Tokens, Tasks Chart
+    // KPI Cards at the top
+    html += '<div class="kpi-cards">';
+    
+    // Revenue Progress
+    const revenuePercent = Math.min(100, Math.round((kpis.revenue / kpis.target) * 100));
+    html += `
+      <div class="kpi-card">
+        <div class="kpi-card-header">💰 Revenue Progress</div>
+        <div class="kpi-card-value">€${kpis.revenue.toLocaleString()}</div>
+        <div class="kpi-card-subtitle">Target: €${kpis.target.toLocaleString()}</div>
+        <div class="kpi-progress-bar">
+          <div class="kpi-progress-fill ${revenuePercent >= 50 ? 'success' : revenuePercent >= 20 ? 'warning' : ''}" style="width: ${revenuePercent}%"></div>
+        </div>
+      </div>
+    `;
+    
+    // Tasks This Week
+    html += `
+      <div class="kpi-card">
+        <div class="kpi-card-header">✅ Tasks This Week</div>
+        <div class="kpi-card-value">${kpis.tasksThisWeek}</div>
+        <div class="kpi-card-subtitle">Completed tasks</div>
+      </div>
+    `;
+    
+    // Active Agents
+    html += `
+      <div class="kpi-card">
+        <div class="kpi-card-header">🤖 Active Agents</div>
+        <div class="kpi-card-value">${kpis.activeAgents}</div>
+        <div class="kpi-card-subtitle">In last 24 hours</div>
+      </div>
+    `;
+    
+    // Leads Found
+    html += `
+      <div class="kpi-card">
+        <div class="kpi-card-header">🔍 Leads Found</div>
+        <div class="kpi-card-value">${kpis.leadsFound}</div>
+        <div class="kpi-card-subtitle">Scout reports this week</div>
+      </div>
+    `;
+    
+    html += '</div>'; // End KPI cards
+    
+    // Analytics Grid
     html += '<div class="analytics-grid">';
     
     // Sessions Today/This Week
@@ -770,7 +760,8 @@ async function renderAnalytics(container) {
   }
 }
 
-// Helper Functions
+// ========== HELPER FUNCTIONS ==========
+
 function getAgentColorClass(agent) {
   const colorClasses = {
     'rawy': 'agent-rawy',
@@ -779,7 +770,7 @@ function getAgentColorClass(agent) {
     'content': 'agent-content',
     'main': 'agent-rawy'
   };
-  return colorClasses[agent.toLowerCase()] || 'agent-default';
+  return colorClasses[agent?.toLowerCase()] || 'agent-default';
 }
 
 function extractFileMentions(text) {
@@ -801,21 +792,10 @@ function getAgentEmoji(agent) {
     rawy: '⚙️',
     marco: '👔',
     unassigned: '❓',
-    main: '⚙️'
+    main: '⚙️',
+    ops: '🔧'
   };
-  return emojis[agent.toLowerCase()] || '👤';
-}
-
-function getAgentColor(agent) {
-  const colors = {
-    dev: '#58a6ff',
-    scout: '#238636',
-    content: '#9e8c3c',
-    rawy: '#a371f7',
-    marco: '#f0883e',
-    main: '#a371f7'
-  };
-  return colors[agent.toLowerCase()] || '#8b949e';
+  return emojis[agent?.toLowerCase()] || '👤';
 }
 
 function formatStatus(status) {
@@ -826,6 +806,16 @@ function formatDate(dateStr) {
   if (!dateStr) return '';
   const date = new Date(dateStr);
   return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
+function formatTime(isoStr) {
+  if (!isoStr) return '--:--';
+  const date = new Date(isoStr);
+  return date.toLocaleTimeString('en-US', { 
+    hour: '2-digit', 
+    minute: '2-digit',
+    hour12: false
+  });
 }
 
 function formatDateTime(isoStr) {
@@ -908,11 +898,11 @@ async function renderAgentStatusPanel() {
     const statuses = await response.json();
     
     const existingPanel = document.getElementById('agent-status-panel');
-    if (existingPanel) existingPanel.remove();
-    
-    const panel = document.createElement('div');
-    panel.id = 'agent-status-panel';
-    panel.className = 'agent-status-panel';
+    if (existingPanel) {
+      existingPanel.innerHTML = '';
+    } else {
+      return;
+    }
     
     let html = '<div class="agent-status-cards">';
     
@@ -947,12 +937,7 @@ async function renderAgentStatusPanel() {
     });
     
     html += '</div>';
-    panel.innerHTML = html;
-    
-    const main = document.querySelector('.main-content');
-    if (main && main.parentNode) {
-      main.parentNode.insertBefore(panel, main);
-    }
+    existingPanel.innerHTML = html;
   } catch (err) {
     console.error('Failed to load agent status:', err);
   }
@@ -992,7 +977,7 @@ function showNewTaskModal() {
     <div class="modal-content">
       <div class="modal-header">
         <h3>Create New Task</h3>
-        <button class="modal-close" onclick="closeNewTaskModal()">&times;</button>
+        <button class="modal-close" onclick="closeNewTaskModal()">×</button>
       </div>
       <form id="new-task-form" onsubmit="submitNewTask(event)">
         <div class="form-group">
