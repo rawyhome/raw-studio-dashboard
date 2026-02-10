@@ -1264,6 +1264,119 @@ app.put('/api/collabs/:id', (req, res) => {
   }
 });
 
+// ===========================================
+// UNIFIED TIMELINE API
+// ===========================================
+
+// API: Get unified timeline (tasks + collabs + standups)
+app.get('/api/timeline', (req, res) => {
+  try {
+    const { filter = 'all' } = req.query;
+    const items = [];
+    
+    // Load tasks
+    if (filter === 'all' || filter === 'tasks') {
+      try {
+        const tasksPath = path.join(WORKSPACE_ROOT, 'tasks.json');
+        if (fs.existsSync(tasksPath)) {
+          const tasksData = JSON.parse(fs.readFileSync(tasksPath, 'utf8'));
+          for (const task of tasksData.tasks || []) {
+            items.push({
+              type: 'task',
+              id: task.id,
+              title: task.title,
+              status: task.status,
+              assignee: task.assignee,
+              description: task.description,
+              result: task.result,
+              timestamp: task.lastUpdated || task.created || new Date().toISOString(),
+              created: task.created
+            });
+          }
+        }
+      } catch (e) {
+        console.error('Error loading tasks for timeline:', e);
+      }
+    }
+    
+    // Load collaborations
+    if (filter === 'all' || filter === 'collabs') {
+      try {
+        if (fs.existsSync(COLLABS_DIR)) {
+          const files = fs.readdirSync(COLLABS_DIR)
+            .filter(f => f.endsWith('.json') && f.startsWith('collab-'));
+          
+          for (const file of files) {
+            try {
+              const content = fs.readFileSync(path.join(COLLABS_DIR, file), 'utf8');
+              const collab = JSON.parse(content);
+              const lastExchange = collab.exchanges && collab.exchanges.length > 0
+                ? collab.exchanges[collab.exchanges.length - 1]
+                : null;
+              
+              items.push({
+                type: 'collab',
+                id: collab.id,
+                topic: collab.topic,
+                status: collab.status,
+                initiator: collab.initiator,
+                tagged: collab.tagged,
+                currentRound: collab.currentRound || 1,
+                lastMessage: lastExchange ? lastExchange.message : null,
+                timestamp: lastExchange ? lastExchange.timestamp : collab.created,
+                created: collab.created
+              });
+            } catch (e) {
+              // Skip problematic files
+            }
+          }
+        }
+      } catch (e) {
+        console.error('Error loading collabs for timeline:', e);
+      }
+    }
+    
+    // Load standups (meetings)
+    if (filter === 'all' || filter === 'standups') {
+      try {
+        if (fs.existsSync(MEETINGS_DIR)) {
+          const files = fs.readdirSync(MEETINGS_DIR)
+            .filter(f => f.endsWith('.json'));
+          
+          for (const file of files) {
+            try {
+              const content = fs.readFileSync(path.join(MEETINGS_DIR, file), 'utf8');
+              const meeting = JSON.parse(content);
+              
+              items.push({
+                type: 'standup',
+                date: meeting.date,
+                topic: meeting.topic,
+                participants: meeting.participants || [],
+                turnCount: meeting.turns ? meeting.turns.length : 0,
+                actionItemCount: meeting.actionItems ? meeting.actionItems.length : 0,
+                timestamp: meeting.date
+              });
+            } catch (e) {
+              // Skip problematic files
+            }
+          }
+        }
+      } catch (e) {
+        console.error('Error loading meetings for timeline:', e);
+      }
+    }
+    
+    // Sort by timestamp desc
+    items.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+    
+    // Limit to last 50 items
+    res.json({ items: items.slice(0, 50) });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to load timeline', details: err.message });
+  }
+});
+
 app.listen(PORT, () => {
   console.log(`CEO Dashboard running at http://localhost:${PORT}`);
   console.log(`Dashboard: http://localhost:${PORT}`);

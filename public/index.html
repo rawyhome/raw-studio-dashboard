@@ -3,73 +3,108 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Raw Studio — CEO Dashboard</title>
+  <title>Raw Studio — Mission Control</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <div class="app">
-    <!-- Sidebar -->
-    <aside class="sidebar">
-      <div class="logo">
-        <span class="logo-text">Raw Studio</span>
+    <!-- Top Bar -->
+    <header class="top-bar">
+      <div class="top-bar-brand">
+        <span class="brand-name">Raw Studio</span>
+        <span class="brand-separator">—</span>
+        <span class="brand-subtitle">Mission Control</span>
       </div>
-      <nav class="nav">
-        <a href="#" class="nav-item active" data-view="dashboard">
-          <span class="nav-icon">🏠</span>
-          <span class="nav-text">Dashboard</span>
-        </a>
-        <a href="#" class="nav-item" data-view="tasks">
-          <span class="nav-icon">📋</span>
-          <span class="nav-text">Tasks</span>
-        </a>
-        <a href="#" class="nav-item" data-view="office">
-          <span class="nav-icon">🏢</span>
-          <span class="nav-text">Office</span>
-        </a>
-        <a href="#" class="nav-item" data-view="collabs">
-          <span class="nav-icon">💬</span>
-          <span class="nav-text">Collabs</span>
-        </a>
-        <a href="#" class="nav-item" data-view="meetings">
-          <span class="nav-icon">🤝</span>
-          <span class="nav-text">Meetings</span>
-        </a>
-        <a href="#" class="nav-item" data-view="analytics">
-          <span class="nav-icon">📊</span>
-          <span class="nav-text">Analytics</span>
-        </a>
-      </nav>
-    </aside>
+      <div class="top-bar-status">
+        <span class="status-dot green" id="system-status-dot"></span>
+        <span class="status-text" id="system-status-text">All Systems Operational</span>
+      </div>
+    </header>
 
-    <!-- Main Content -->
-    <main class="main">
-      <!-- Top Bar -->
-      <div class="top-bar">
-        <div class="top-bar-right">
-          <span class="last-updated-top" id="last-updated-top">Updated: --:--</span>
-          <span class="current-time" id="current-time">--:--:--</span>
-          <button class="btn-icon" id="btn-refresh" title="Refresh">↻</button>
+    <!-- Main Layout: 3 Panels -->
+    <div class="mission-control">
+      <!-- Left Panel: Agent Status -->
+      <aside class="panel panel-agents" id="panel-agents">
+        <div class="panel-header">
+          <h2>Agents</h2>
         </div>
-      </div>
-
-      <!-- Agent Status Panel -->
-      <div id="agent-status-panel"></div>
-
-      <!-- Page Header -->
-      <header class="header">
-        <h1 id="page-title">Dashboard</h1>
-        <div class="header-actions">
-          <span class="refresh-indicator">
-            <span class="spinner">⟳</span>
-            <span>Auto-refresh in <span id="countdown">60</span>s</span>
-          </span>
+        <div class="panel-content" id="agents-list">
+          <!-- Agent cards rendered here -->
         </div>
-      </header>
+      </aside>
 
-      <div class="main-content" id="content">
-        <!-- Content loaded dynamically -->
+      <!-- Center Panel: Unified Timeline -->
+      <main class="panel panel-timeline" id="panel-timeline">
+        <div class="panel-header">
+          <h2>Timeline</h2>
+          <div class="timeline-filters">
+            <button class="filter-btn active" data-filter="all">All</button>
+            <button class="filter-btn" data-filter="tasks">Tasks</button>
+            <button class="filter-btn" data-filter="collabs">Collabs</button>
+            <button class="filter-btn" data-filter="standups">Standups</button>
+          </div>
+        </div>
+        <div class="panel-content timeline-content" id="timeline-list">
+          <!-- Timeline entries rendered here -->
+        </div>
+      </main>
+
+      <!-- Right Panel: CEO Inbox -->
+      <aside class="panel panel-inbox" id="panel-inbox">
+        <div class="panel-header">
+          <h2>Your Inbox</h2>
+          <span class="inbox-badge" id="inbox-count">0</span>
+        </div>
+        <div class="panel-content" id="inbox-content">
+          <!-- Inbox items rendered here -->
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Expanded Card Modal (inline expansion) -->
+  <div class="expanded-overlay" id="expanded-overlay" style="display: none;">
+    <div class="expanded-card" id="expanded-card">
+      <button class="expanded-close" onclick="closeExpandedCard()">×</button>
+      <div class="expanded-content" id="expanded-content"></div>
+    </div>
+  </div>
+
+  <!-- New Task Modal -->
+  <div class="modal-overlay" id="new-task-modal" style="display: none;">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>Spawn New Task</h3>
+        <button class="modal-close" onclick="closeNewTaskModal()">×</button>
       </div>
-    </main>
+      <form id="new-task-form" onsubmit="submitNewTask(event)">
+        <div class="form-group">
+          <label>Title *</label>
+          <input type="text" name="title" required placeholder="What needs to be done?">
+        </div>
+        <div class="form-group">
+          <label>Assignee *</label>
+          <select name="assignee" required>
+            <option value="">Select agent...</option>
+            <option value="dev">💻 Dev</option>
+            <option value="scout">🔍 Scout</option>
+            <option value="content">✍️ Content</option>
+            <option value="ops">🔧 Ops</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Description</label>
+          <textarea name="description" rows="3" placeholder="Add details..."></textarea>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" onclick="closeNewTaskModal()">Cancel</button>
+          <button type="submit" class="btn btn-primary">Create Task</button>
+        </div>
+      </form>
+    </div>
   </div>
 
   <script src="app.js"></script>
