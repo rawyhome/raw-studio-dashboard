@@ -61,7 +61,6 @@
             <h2>Your Inbox</h2>
           </div>
           <div class="panel-header-right">
-            <button class="btn-read-all" id="read-all-btn" onclick="markAllRead()">Read all</button>
             <span class="inbox-badge" id="inbox-count">0</span>
           </div>
         </div>
@@ -72,15 +71,7 @@
     </div>
   </div>
 
-  <!-- Expanded Agent Detail (inline accordion) -->
-  <div class="agent-detail-overlay" id="agent-detail-overlay" style="display: none;">
-    <div class="agent-detail-card" id="agent-detail-card">
-      <button class="agent-detail-close" onclick="closeAgentDetail()">×</button>
-      <div class="agent-detail-content" id="agent-detail-content"></div>
-    </div>
-  </div>
-
-  <!-- Expanded Card Modal (inline expansion) -->
+  <!-- Expanded Card Modal -->
   <div class="expanded-overlay" id="expanded-overlay" style="display: none;">
     <div class="expanded-card" id="expanded-card">
       <button class="expanded-close" onclick="closeExpandedCard()">×</button>
@@ -108,6 +99,8 @@
             <option value="scout">🔍 Scout</option>
             <option value="content">✍️ Content</option>
             <option value="ops">🔧 Ops</option>
+            <option value="atlas">🌍 Atlas</option>
+            <option value="ledger">💰 Ledger</option>
           </select>
         </div>
         <div class="form-group">

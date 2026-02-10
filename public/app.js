@@ -25,7 +25,6 @@ let inboxInterval;
 document.addEventListener('DOMContentLoaded', () => {
   initFilters();
   initPanelState();
-  initInboxReadState();
   initPolling();
   loadAllData();
 });
@@ -60,46 +59,6 @@ function togglePanel(side) {
     btn.textContent = isCollapsed ? '«' : '»';
     localStorage.setItem('dashboard-panel-right', isCollapsed);
   }
-}
-
-// ===========================================
-// INBOX READ STATE (localStorage)
-// ===========================================
-
-function initInboxReadState() {
-  // Read state is loaded per-item when rendering
-}
-
-function getReadItems() {
-  try {
-    return JSON.parse(localStorage.getItem('dashboard-inbox-read') || '[]');
-  } catch {
-    return [];
-  }
-}
-
-function markItemRead(itemId) {
-  const readItems = getReadItems();
-  if (!readItems.includes(itemId)) {
-    readItems.push(itemId);
-    localStorage.setItem('dashboard-inbox-read', JSON.stringify(readItems));
-  }
-}
-
-function markAllRead() {
-  const readItems = getReadItems();
-  inboxData.forEach(item => {
-    const itemId = item.id || item.itemId;
-    if (itemId && !readItems.includes(itemId)) {
-      readItems.push(itemId);
-    }
-  });
-  localStorage.setItem('dashboard-inbox-read', JSON.stringify(readItems));
-  renderInbox();
-}
-
-function isItemRead(itemId) {
-  return getReadItems().includes(itemId);
 }
 
 function initFilters() {
@@ -173,10 +132,9 @@ function renderAgents() {
     const status = agentsData[agent] || { status: 'idle', lastActiveMinutes: null };
     const statusInfo = getStatusInfo(status.status);
     const collabInfo = getAgentCollabInfo(agent);
-    const isExpanded = expandedAgentName === agent;
 
     html += `
-      <div class="agent-card ${isExpanded ? 'expanded' : ''}" data-agent="${agent}" onclick="toggleAgentCard('${agent}')">
+      <div class="agent-card" data-agent="${agent}" onclick="showAgentDetailModal('${agent}')">
         <div class="agent-card-main">
           <div class="agent-avatar ${agent}">${agentEmojis[agent]}</div>
           <div class="agent-info">
@@ -188,7 +146,6 @@ function renderAgents() {
             <div class="agent-time">${formatLastActive(status.lastActiveMinutes)}</div>
           </div>
         </div>
-        ${isExpanded ? renderAgentDetail(agent) : ''}
       </div>
     `;
   }
@@ -196,52 +153,78 @@ function renderAgents() {
   container.innerHTML = html;
 }
 
-function renderAgentDetail(agent) {
-  const details = agentDetailsData[agent];
-  if (!details) {
-    return '<div class="agent-detail-inline"><div class="loading-state">Loading...</div></div>';
+async function showAgentDetailModal(agent) {
+  const overlay = document.getElementById('expanded-overlay');
+  const content = document.getElementById('expanded-content');
+  const agentEmojis = { dev: '💻', scout: '🔍', content: '✍️', ops: '🔧', atlas: '🌍', ledger: '💰' };
+  const status = agentsData[agent] || { status: 'idle', lastActiveMinutes: null };
+  const statusInfo = getStatusInfo(status.status);
+
+  overlay.style.display = 'flex';
+  content.innerHTML = '<div class="loading-state">Loading...</div>';
+
+  // Fetch agent details if not already loaded
+  if (!agentDetailsData[agent]) {
+    try {
+      const response = await fetch(`${API_BASE}/api/agents/${agent}/details?_t=${Date.now()}`);
+      const data = await response.json();
+      agentDetailsData[agent] = data;
+    } catch (err) {
+      console.error('Failed to load agent details:', err);
+      content.innerHTML = `<div class="error-state">Error loading agent details: ${err.message}</div>`;
+      return;
+    }
   }
 
-  let html = '<div class="agent-detail-inline">';
+  const details = agentDetailsData[agent];
+
+  let html = `
+    <div class="expanded-header">
+      <span class="timeline-card-type" style="background: var(--agent-${agent}); color: white;">${agentEmojis[agent]} Agent</span>
+      <h2>${agentEmojis[agent]} ${agent.charAt(0).toUpperCase() + agent.slice(1)}</h2>
+      <div style="margin-top: var(--spacing-sm); display: flex; gap: var(--spacing-md); align-items: center;">
+        <span class="card-badge ${statusInfo.class}">${statusInfo.label}</span>
+        <span style="color: var(--text-secondary);">Last active: ${formatLastActive(status.lastActiveMinutes)}</span>
+      </div>
+    </div>
+    <div class="expanded-body">
+  `;
 
   // Tasks Section
-  html += '<div class="agent-detail-section">';
-  html += `<div class="agent-detail-section-title">📋 Tasks (${details.tasks.length})</div>`;
+  html += '<div class="agent-detail-section" style="margin-bottom: var(--spacing-lg);">';
+  html += `<div class="agent-detail-section-title" style="font-size: 16px; font-weight: 600; margin-bottom: var(--spacing-sm); color: var(--text-primary);">📋 Tasks (${details.tasks.length})</div>`;
   if (details.tasks.length === 0) {
-    html += '<div class="agent-detail-empty">No tasks assigned</div>';
+    html += '<div class="agent-detail-empty" style="color: var(--text-muted); padding: var(--spacing-sm);">No tasks assigned</div>';
   } else {
     html += '<div class="agent-detail-list">';
-    for (const task of details.tasks.slice(0, 5)) {
+    for (const task of details.tasks) {
       html += `
-        <div class="agent-detail-item">
-          <div class="agent-detail-item-title">${escapeHtml(task.title)}</div>
-          <div class="agent-detail-item-meta">
+        <div class="agent-detail-item" style="padding: var(--spacing-sm); border-bottom: 1px solid var(--border); margin-bottom: var(--spacing-xs);">
+          <div class="agent-detail-item-title" style="font-weight: 500; margin-bottom: 4px;">${escapeHtml(task.title)}</div>
+          <div class="agent-detail-item-meta" style="color: var(--text-secondary); font-size: 12px;">
             ${task.id}
-            <span class="agent-detail-item-status ${task.status}">${formatStatus(task.status)}</span>
+            <span class="card-badge ${task.status}" style="margin-left: var(--spacing-sm);">${formatStatus(task.status)}</span>
           </div>
         </div>
       `;
-    }
-    if (details.tasks.length > 5) {
-      html += `<div class="agent-detail-empty">+${details.tasks.length - 5} more tasks</div>`;
     }
     html += '</div>';
   }
   html += '</div>';
 
   // Initiated Collabs Section
-  html += '<div class="agent-detail-section">';
-  html += `<div class="agent-detail-section-title">💬 Started (${details.collabs.initiated.length})</div>`;
+  html += '<div class="agent-detail-section" style="margin-bottom: var(--spacing-lg);">';
+  html += `<div class="agent-detail-section-title" style="font-size: 16px; font-weight: 600; margin-bottom: var(--spacing-sm); color: var(--text-primary);">💬 Collaborations Started (${details.collabs.initiated.length})</div>`;
   if (details.collabs.initiated.length === 0) {
-    html += '<div class="agent-detail-empty">No collaborations started</div>';
+    html += '<div class="agent-detail-empty" style="color: var(--text-muted); padding: var(--spacing-sm);">No collaborations started</div>';
   } else {
     html += '<div class="agent-detail-list">';
-    for (const collab of details.collabs.initiated.slice(0, 3)) {
+    for (const collab of details.collabs.initiated) {
       html += `
-        <div class="agent-detail-item">
-          <div class="agent-detail-item-title">${escapeHtml(collab.topic)}</div>
-          <div class="agent-detail-item-meta">
-            → ${collab.tagged} • ${collab.status} • ${collab.exchangesCount} exchanges
+        <div class="agent-detail-item" style="padding: var(--spacing-sm); border-bottom: 1px solid var(--border); margin-bottom: var(--spacing-xs);">
+          <div class="agent-detail-item-title" style="font-weight: 500; margin-bottom: 4px;">${escapeHtml(collab.topic)}</div>
+          <div class="agent-detail-item-meta" style="color: var(--text-secondary); font-size: 12px;">
+            → ${collab.tagged} • <span class="card-badge ${collab.status}">${collab.status}</span> • ${collab.exchangesCount} exchanges
           </div>
         </div>
       `;
@@ -251,18 +234,18 @@ function renderAgentDetail(agent) {
   html += '</div>';
 
   // Helped Collabs Section
-  html += '<div class="agent-detail-section">';
-  html += `<div class="agent-detail-section-title">🤝 Helped (${details.collabs.helped.length})</div>`;
+  html += '<div class="agent-detail-section" style="margin-bottom: var(--spacing-lg);">';
+  html += `<div class="agent-detail-section-title" style="font-size: 16px; font-weight: 600; margin-bottom: var(--spacing-sm); color: var(--text-primary);">🤝 Helped Others (${details.collabs.helped.length})</div>`;
   if (details.collabs.helped.length === 0) {
-    html += '<div class="agent-detail-empty">No help given yet</div>';
+    html += '<div class="agent-detail-empty" style="color: var(--text-muted); padding: var(--spacing-sm);">No help given yet</div>';
   } else {
     html += '<div class="agent-detail-list">';
-    for (const collab of details.collabs.helped.slice(0, 3)) {
+    for (const collab of details.collabs.helped) {
       html += `
-        <div class="agent-detail-item">
-          <div class="agent-detail-item-title">${escapeHtml(collab.topic)}</div>
-          <div class="agent-detail-item-meta">
-            ← ${collab.initiator} • ${collab.status} • ${collab.exchangesCount} exchanges
+        <div class="agent-detail-item" style="padding: var(--spacing-sm); border-bottom: 1px solid var(--border); margin-bottom: var(--spacing-xs);">
+          <div class="agent-detail-item-title" style="font-weight: 500; margin-bottom: 4px;">${escapeHtml(collab.topic)}</div>
+          <div class="agent-detail-item-meta" style="color: var(--text-secondary); font-size: 12px;">
+            ← ${collab.initiator} • <span class="card-badge ${collab.status}">${collab.status}</span> • ${collab.exchangesCount} exchanges
           </div>
         </div>
       `;
@@ -271,41 +254,16 @@ function renderAgentDetail(agent) {
   }
   html += '</div>';
 
-  // Last Activity
+  // Recent Activity Section
   if (details.lastActivity) {
-    html += `<div class="agent-detail-section">
-      <div class="agent-detail-section-title">🕐 Last Activity</div>
-      <div class="agent-detail-item-meta">${formatTimeAgo(details.lastActivity)}</div>
+    html += `<div class="agent-detail-section" style="margin-bottom: var(--spacing-lg);">
+      <div class="agent-detail-section-title" style="font-size: 16px; font-weight: 600; margin-bottom: var(--spacing-sm); color: var(--text-primary);">🕐 Recent Activity</div>
+      <div class="agent-detail-item-meta" style="color: var(--text-secondary);">${formatTimeAgo(details.lastActivity)}</div>
     </div>`;
   }
 
   html += '</div>';
-  return html;
-}
-
-async function toggleAgentCard(agent) {
-  // If clicking already expanded card, collapse it
-  if (expandedAgentName === agent) {
-    expandedAgentName = null;
-    renderAgents();
-    return;
-  }
-
-  // Collapse any expanded card and expand new one (accordion style)
-  expandedAgentName = agent;
-  renderAgents();
-
-  // Fetch agent details if not already loaded
-  if (!agentDetailsData[agent]) {
-    try {
-      const response = await fetch(`${API_BASE}/api/agents/${agent}/details?_t=${Date.now()}`);
-      const data = await response.json();
-      agentDetailsData[agent] = data;
-      renderAgents(); // Re-render with details
-    } catch (err) {
-      console.error('Failed to load agent details:', err);
-    }
-  }
+  content.innerHTML = html;
 }
 
 function getStatusInfo(status) {
@@ -513,17 +471,10 @@ async function loadInbox(force = false) {
 function renderInbox() {
   const container = document.getElementById('inbox-content');
   const countEl = document.getElementById('inbox-count');
-  const readBtn = document.getElementById('read-all-btn');
 
-  // Count unread items
-  const readItems = getReadItems();
-  const unreadCount = inboxData.filter(item => !readItems.includes(item.id)).length;
-
-  countEl.textContent = unreadCount;
-  countEl.style.display = unreadCount > 0 ? 'inline-flex' : 'none';
-
-  // Show/hide read all button based on having items
-  readBtn.style.display = inboxData.length > 0 ? 'inline-flex' : 'none';
+  // Show count of items needing attention
+  countEl.textContent = inboxData.length;
+  countEl.style.display = inboxData.length > 0 ? 'inline-flex' : 'none';
 
   if (inboxData.length === 0) {
     container.innerHTML = `
@@ -547,11 +498,10 @@ function renderInbox() {
   let html = '<div class="inbox-section">';
 
   for (const item of inboxData) {
-    const isRead = isItemRead(item.id);
     if (item.itemType === 'approval') {
-      html += renderApprovalItem(item, isRead);
+      html += renderApprovalItem(item);
     } else {
-      html += renderEscalatedItem(item, isRead);
+      html += renderEscalatedItem(item);
     }
   }
 
@@ -567,23 +517,11 @@ function renderInbox() {
   `;
 
   container.innerHTML = html;
-
-  // Add click handlers to mark items as read when clicked
-  document.querySelectorAll('.inbox-item').forEach(item => {
-    item.addEventListener('click', () => {
-      const itemId = item.dataset.id;
-      if (itemId) {
-        markItemRead(itemId);
-        item.classList.add('read');
-        renderInbox(); // Update counts
-      }
-    });
-  });
 }
 
-function renderApprovalItem(task, isRead = false) {
+function renderApprovalItem(task) {
   return `
-    <div class="inbox-item needs-approval ${isRead ? 'read' : ''}" data-id="${task.id}" data-type="task">
+    <div class="inbox-item needs-approval" data-id="${task.id}" data-type="task">
       <div class="inbox-item-header">
         <span class="inbox-item-type approval">Needs Approval</span>
         <span class="inbox-item-time">${formatTimeAgo(task.lastUpdated || task.created)}</span>
@@ -598,9 +536,9 @@ function renderApprovalItem(task, isRead = false) {
   `;
 }
 
-function renderEscalatedItem(collab, isRead = false) {
+function renderEscalatedItem(collab) {
   return `
-    <div class="inbox-item escalated ${isRead ? 'read' : ''}" data-id="${collab.id}" data-type="collab">
+    <div class="inbox-item escalated" data-id="${collab.id}" data-type="collab">
       <div class="inbox-item-header">
         <span class="inbox-item-type">Escalated</span>
         <span class="inbox-item-time">${formatTimeAgo(collab.lastActivity || collab.created)}</span>
@@ -929,6 +867,8 @@ function getAgentEmoji(agent) {
     scout: '🔍',
     content: '✍️',
     ops: '🔧',
+    atlas: '🌍',
+    ledger: '💰',
     rawy: '⚙️',
     main: '⚙️'
   };
