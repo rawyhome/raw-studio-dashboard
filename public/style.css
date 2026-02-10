@@ -27,7 +27,7 @@
   --agent-dev: #58a6ff;
   --agent-scout: #3fb950;
   --agent-content: #e3b341;
-  --agent-ops: #6e7681;
+  --agent-ops: #8b949e;
   --agent-rawy: #a371f7;
   
   --sidebar-width: 240px;
@@ -1267,6 +1267,11 @@ body {
   border-color: var(--agent-content);
 }
 
+.chat-filter-btn.agent-ops.active {
+  background: var(--agent-ops);
+  border-color: var(--agent-ops);
+}
+
 /* Unified Team Chat Timeline Styles */
 .unified-chat-container {
   max-width: 900px;
@@ -1399,6 +1404,7 @@ body {
 .session-message.result.agent-dev { border-left-color: var(--agent-dev); }
 .session-message.result.agent-scout { border-left-color: var(--agent-scout); }
 .session-message.result.agent-content { border-left-color: var(--agent-content); }
+.session-message.result.agent-ops { border-left-color: var(--agent-ops); }
 
 .session-message-body {
   flex: 1;
@@ -1473,6 +1479,16 @@ body {
 .message-avatar.agent-content {
   background: rgba(227, 179, 65, 0.2);
   border-color: var(--agent-content);
+}
+
+.agent-ops {
+  color: var(--agent-ops);
+}
+
+.agent-ops .message-avatar,
+.message-avatar.agent-ops {
+  background: rgba(139, 148, 158, 0.2);
+  border-color: var(--agent-ops);
 }
 
 .agent-default {
@@ -1625,6 +1641,7 @@ body {
 .sessions-stat-agent.dev { background: var(--agent-dev); }
 .sessions-stat-agent.scout { background: var(--agent-scout); }
 .sessions-stat-agent.content { background: var(--agent-content); }
+.sessions-stat-agent.ops { background: var(--agent-ops); }
 
 .sessions-stat-value {
   font-size: 1.25rem;

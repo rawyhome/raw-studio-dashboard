@@ -33,7 +33,8 @@ const SESSION_PATHS = {
 const AGENT_SESSION_PATHS = {
   dev: '/Users/rawy/.openclaw/agents/dev/sessions',
   scout: '/Users/rawy/.openclaw/agents/scout/sessions',
-  content: '/Users/rawy/.openclaw/agents/content/sessions'
+  content: '/Users/rawy/.openclaw/agents/content/sessions',
+  ops: '/Users/rawy/.openclaw/agents/ops/sessions'
 };
 
 // Analytics data storage
@@ -236,7 +237,7 @@ app.get('/api/analytics', (req, res) => {
       agentComparison: []
     };
 
-    const agents = ['dev', 'scout', 'content'];
+    const agents = ['dev', 'scout', 'content', 'ops'];
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const weekStart = new Date(today);
@@ -790,14 +791,13 @@ app.get('/api/team-chat', (req, res) => {
 app.get('/api/activity', (req, res) => {
   try {
     const activities = [];
-    const ONE_DAY = 24 * 60 * 60 * 1000;
-    const now = Date.now();
     
     // Read from agent session files
     const agentSessions = {
       dev: '/Users/rawy/.openclaw/agents/dev/sessions',
       scout: '/Users/rawy/.openclaw/agents/scout/sessions',
-      content: '/Users/rawy/.openclaw/agents/content/sessions'
+      content: '/Users/rawy/.openclaw/agents/content/sessions',
+      ops: '/Users/rawy/.openclaw/agents/ops/sessions'
     };
     
     for (const [agent, sessionsPath] of Object.entries(agentSessions)) {
@@ -819,24 +819,42 @@ app.get('/api/activity', (req, res) => {
             const content = fs.readFileSync(filePath, 'utf8');
             const lines = content.split('\n').filter(l => l.trim());
             
-            // Get first user message as activity description
-            let description = 'Session activity';
+            // Find the LAST assistant message for the result
+            let assistantText = null;
             let timestamp = stats.mtime.toISOString();
             
-            for (const line of lines) {
+            // Process lines in reverse to find the last assistant message first
+            for (let i = lines.length - 1; i >= 0; i--) {
               try {
-                const entry = JSON.parse(line);
-                if (entry.type === 'message' && entry.message?.role === 'user') {
-                  const text = typeof entry.message.content === 'string' 
-                    ? entry.message.content 
-                    : JSON.stringify(entry.message.content);
-                  // Truncate and clean
-                  description = text.split('\n')[0].substring(0, 60);
-                  if (description.length === 60) description += '...';
-                  if (entry.timestamp) timestamp = entry.timestamp;
-                  break;
+                const entry = JSON.parse(lines[i]);
+                if (entry.type === 'message' && entry.message?.role === 'assistant') {
+                  // Extract text from content
+                  let text = '';
+                  if (Array.isArray(entry.message.content)) {
+                    // content is array of objects like [{type: 'text', text: '...'}]
+                    text = entry.message.content.map(c => c.text || '').join(' ');
+                  } else if (typeof entry.message.content === 'string') {
+                    text = entry.message.content;
+                  }
+                  
+                  if (text.trim()) {
+                    assistantText = text.trim();
+                    if (entry.timestamp) timestamp = entry.timestamp;
+                    break; // Found the last assistant message
+                  }
                 }
-              } catch (e) {}
+              } catch (e) {
+                // Skip malformed lines
+              }
+            }
+            
+            // Format description from assistant message (first 80 chars)
+            let description;
+            if (assistantText) {
+              const summary = assistantText.substring(0, 80);
+              description = `Agent completed: ${summary}${assistantText.length > 80 ? '...' : ''}`;
+            } else {
+              description = 'Session completed';
             }
             
             activities.push({

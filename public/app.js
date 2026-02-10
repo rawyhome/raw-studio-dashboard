@@ -15,7 +15,7 @@ let strategyExpanded = false;
 document.addEventListener('DOMContentLoaded', () => {
   initNavigation();
   initClock();
-  loadView('dashboard');
+  initHashRouting();
   startAutoRefresh();
   createMobileMenuToggle();
 });
@@ -43,15 +43,36 @@ function initNavigation() {
     item.addEventListener('click', (e) => {
       e.preventDefault();
       const view = item.dataset.view;
-      setActiveNav(item);
-      loadView(view);
+      // Set hash to enable proper routing
+      location.hash = view;
     });
   });
-  
+
   document.getElementById('btn-refresh').addEventListener('click', () => {
     loadView(currentView, true);
     resetCountdown();
   });
+}
+
+// Hash-based routing
+function initHashRouting() {
+  // Listen for hash changes
+  window.addEventListener('hashchange', () => {
+    const view = location.hash.replace('#', '') || 'dashboard';
+    const navItem = document.querySelector(`.nav-item[data-view="${view}"]`);
+    if (navItem) {
+      setActiveNav(navItem);
+    }
+    loadView(view);
+  });
+
+  // Load initial view based on hash
+  const initialView = location.hash.replace('#', '') || 'dashboard';
+  const navItem = document.querySelector(`.nav-item[data-view="${initialView}"]`);
+  if (navItem) {
+    setActiveNav(navItem);
+  }
+  loadView(initialView);
 }
 
 function setActiveNav(activeItem) {
@@ -793,7 +814,7 @@ function getAgentEmoji(agent) {
     marco: '👔',
     unassigned: '❓',
     main: '⚙️',
-    ops: '🔧'
+    ops: '⚙️'
   };
   return emojis[agent?.toLowerCase()] || '👤';
 }
@@ -906,7 +927,7 @@ async function renderAgentStatusPanel() {
     
     let html = '<div class="agent-status-cards">';
     
-    const agents = ['dev', 'scout', 'content'];
+    const agents = ['dev', 'scout', 'content', 'ops'];
     agents.forEach(agent => {
       const status = statuses[agent] || { status: 'error', lastActiveMinutes: null };
       const statusColor = status.status === 'working' ? 'yellow' : status.status === 'error' ? 'red' : 'green';
