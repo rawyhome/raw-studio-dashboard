@@ -10,6 +10,7 @@ let expandedMessages = new Set();
 let expandedTasks = new Set();
 let strategyEditMode = false;
 let strategyExpanded = false;
+let currentMeetingDate = null;
 
 // ========== STATE MANAGEMENT FOR NO-FLASH REFRESH ==========
 const previousState = {
@@ -17,6 +18,8 @@ const previousState = {
   tasks: null,
   analytics: null,
   office: null,
+  meetings: null,
+  meetingTranscript: null,
   agentStatus: null,
   activity: null
 };
@@ -141,6 +144,11 @@ function createMobileMenuToggle() {
 // View Loading with incremental updates
 async function loadView(view, force = false) {
   currentView = view;
+  
+  // Reset meeting transcript when leaving meetings view
+  if (view !== 'meetings') {
+    currentMeetingDate = null;
+  }
   const content = document.getElementById('content');
   const title = document.getElementById('page-title');
   
@@ -148,6 +156,7 @@ async function loadView(view, force = false) {
     dashboard: 'Dashboard',
     tasks: 'Task Board',
     office: 'Office',
+    meetings: 'Meetings',
     analytics: 'Analytics'
   };
   title.textContent = titles[view] || 'Dashboard';
@@ -170,6 +179,9 @@ async function loadView(view, force = false) {
         break;
       case 'office':
         await renderOffice(content);
+        break;
+      case 'meetings':
+        await renderMeetings(content);
         break;
       case 'analytics':
         await renderAnalytics(content);
@@ -1033,6 +1045,208 @@ async function renderAnalytics(container) {
     if (previousState.analytics === null) {
       container.innerHTML = `<div class="error-state">Error loading analytics: ${err.message}</div>`;
     }
+  }
+}
+
+// ========== MEETINGS VIEW ==========
+
+async function renderMeetings(container) {
+  // If we have a selected meeting, show transcript
+  if (currentMeetingDate) {
+    return renderMeetingTranscript(container, currentMeetingDate);
+  }
+  
+  try {
+    const response = await fetch(`${API_BASE}/api/meetings?_t=${Date.now()}`);
+    const data = await response.json();
+    
+    if (!data.meetings || data.meetings.length === 0) {
+      incrementalUpdate(container, `
+        <div class="meetings-empty">
+          <div class="meetings-empty-icon">🤝</div>
+          <h3>No meetings yet</h3>
+          <p>Meeting transcripts will appear here</p>
+        </div>
+      `, 'meetings');
+      return;
+    }
+    
+    let html = '<div class="meetings-container">';
+    html += '<div class="meeting-list">';
+    
+    for (const meeting of data.meetings) {
+      const participantEmojis = {
+        rawy: '⚙️',
+        dev: '💻',
+        scout: '🔍',
+        content: '✍️',
+        ops: '🔧'
+      };
+      
+      html += `
+        <div class="meeting-card" onclick="openMeetingTranscript('${meeting.date}')">
+          <div class="meeting-card-header">
+            <span class="meeting-card-type">${meeting.type}</span>
+            <span class="meeting-card-date">${formatDate(meeting.date)}</span>
+          </div>
+          <div class="meeting-card-topic">${escapeHtml(meeting.topic)}</div>
+          <div class="meeting-card-meta">
+            <div class="meeting-card-participants">
+              ${meeting.participants.map(p => `
+                <span class="meeting-card-participant" title="${p}">${participantEmojis[p] || '👤'}</span>
+              `).join('')}
+            </div>
+            <div class="meeting-card-stats">
+              <span class="meeting-card-stat"><strong>${meeting.turnCount}</strong> turns</span>
+              <span class="meeting-card-stat"><strong>${meeting.actionItemCount}</strong> actions</span>
+              <span class="meeting-card-stat"><strong>${meeting.insightCount}</strong> insights</span>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+    
+    html += '</div></div>';
+    
+    incrementalUpdate(container, html, 'meetings');
+  } catch (err) {
+    if (previousState.meetings === null) {
+      container.innerHTML = `<div class="error-state">Error loading meetings: ${err.message}</div>`;
+    }
+  }
+}
+
+function openMeetingTranscript(date) {
+  currentMeetingDate = date;
+  previousState.meetingTranscript = null;
+  const content = document.getElementById('content');
+  renderMeetingTranscript(content, date);
+}
+
+function closeMeetingTranscript() {
+  currentMeetingDate = null;
+  previousState.meetingTranscript = null;
+  const content = document.getElementById('content');
+  renderMeetings(content);
+}
+
+async function renderMeetingTranscript(container, date) {
+  try {
+    const response = await fetch(`${API_BASE}/api/meetings/${date}?_t=${Date.now()}`);
+    
+    if (!response.ok) {
+      throw new Error('Meeting not found');
+    }
+    
+    const meeting = await response.json();
+    
+    const agentEmojis = {
+      rawy: '⚙️',
+      dev: '💻',
+      scout: '🔍',
+      content: '✍️',
+      ops: '🔧'
+    };
+    
+    let html = '<div class="meeting-transcript-container">';
+    
+    // Back button
+    html += `<button class="meetings-back-btn" onclick="closeMeetingTranscript()">← Back to meetings</button>`;
+    
+    // Header
+    html += `
+      <div class="meeting-transcript-header">
+        <button class="meeting-transcript-close" onclick="closeMeetingTranscript()">×</button>
+        <div class="meeting-transcript-label">${meeting.type} <span>• ${meeting.turns.length} turns</span></div>
+        <h2 class="meeting-transcript-topic">${escapeHtml(meeting.topic)}</h2>
+        <div class="meeting-transcript-participants">
+          ${meeting.participants.map(p => `
+            <span class="participant-badge ${p}">
+              <span class="dot"></span>
+              ${p.charAt(0).toUpperCase() + p.slice(1)}
+            </span>
+          `).join('')}
+        </div>
+      </div>
+    `;
+    
+    // Conversation turns
+    html += '<div class="meeting-transcript-body">';
+    for (const turn of meeting.turns) {
+      html += `
+        <div class="meeting-turn">
+          <div class="turn-avatar ${turn.agent}">${agentEmojis[turn.agent] || '👤'}</div>
+          <div class="turn-content">
+            <div class="turn-header">
+              <span class="turn-agent ${turn.agent}">${turn.agent}</span>
+              <span class="turn-number">Turn ${turn.turn}</span>
+            </div>
+            <div class="turn-message">${escapeHtml(turn.message)}</div>
+          </div>
+        </div>
+      `;
+    }
+    html += '</div>';
+    
+    // Takeaways
+    if (meeting.takeaways) {
+      html += `
+        <div class="meeting-takeaways">
+          <div class="meeting-section-header">■ Takeaways <span>What came out of this conversation</span></div>
+          <div class="meeting-takeaways-text">${escapeHtml(meeting.takeaways)}</div>
+        </div>
+      `;
+    }
+    
+    // Action Items
+    if (meeting.actionItems && meeting.actionItems.length > 0) {
+      html += `
+        <div class="meeting-action-items">
+          <div class="meeting-section-header">⚡ ACTION ITEMS (${meeting.actionItems.length})</div>
+          ${meeting.actionItems.map(item => `
+            <div class="action-item-card">
+              <div class="action-item-dot ${item.assignee}"></div>
+              <div class="action-item-content">
+                <div class="action-item-text">${escapeHtml(item.task)}</div>
+                <div class="action-item-meta">Assigned to ${item.assignee} • ${item.type}</div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+    
+    // Insights
+    if (meeting.insights && meeting.insights.length > 0) {
+      html += `
+        <div class="meeting-insights">
+          <div class="meeting-section-header">🧠 INSIGHTS (${meeting.insights.length})</div>
+          ${meeting.insights.map(insight => `
+            <div class="insight-card">
+              <div class="insight-dot ${insight.source}"></div>
+              <div class="insight-content">
+                <div class="insight-text">${escapeHtml(insight.text)}</div>
+                <div class="insight-meta">
+                  ${insight.source} • ${insight.type} • <span class="insight-confidence">${insight.confidence}% confidence</span>
+                </div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+    
+    html += '</div>';
+    
+    incrementalUpdate(container, html, 'meetingTranscript');
+  } catch (err) {
+    container.innerHTML = `
+      <div class="error-state">
+        Error loading meeting: ${err.message}
+        <br><br>
+        <button class="btn" onclick="closeMeetingTranscript()">← Back to meetings</button>
+      </div>
+    `;
   }
 }
 

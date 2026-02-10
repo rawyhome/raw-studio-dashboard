@@ -15,6 +15,7 @@ app.use('/api', (req, res, next) => {
 });
 
 const WORKSPACE_ROOT = '/Users/rawy/.openclaw/workspace';
+const MEETINGS_DIR = path.join(WORKSPACE_ROOT, 'meetings');
 const AGENT_WORKSPACES = {
   dev: '/Users/rawy/.openclaw/workspace-dev',
   scout: '/Users/rawy/.openclaw/workspace-scout',
@@ -949,6 +950,65 @@ app.get('/api/cron/next', (req, res) => {
   }
 });
 
+// API: Get all meetings (list)
+app.get('/api/meetings', (req, res) => {
+  try {
+    if (!fs.existsSync(MEETINGS_DIR)) {
+      return res.json({ meetings: [] });
+    }
+
+    const files = fs.readdirSync(MEETINGS_DIR)
+      .filter(f => f.endsWith('.json'))
+      .map(f => {
+        const filePath = path.join(MEETINGS_DIR, f);
+        try {
+          const content = fs.readFileSync(filePath, 'utf8');
+          const meeting = JSON.parse(content);
+          return {
+            date: meeting.date,
+            type: meeting.type,
+            topic: meeting.topic,
+            participants: meeting.participants || [],
+            turnCount: meeting.turns ? meeting.turns.length : 0,
+            actionItemCount: meeting.actionItems ? meeting.actionItems.length : 0,
+            insightCount: meeting.insights ? meeting.insights.length : 0
+          };
+        } catch (e) {
+          return null;
+        }
+      })
+      .filter(m => m !== null)
+      .sort((a, b) => new Date(b.date) - new Date(a.date));
+
+    res.json({ meetings: files });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to load meetings', details: err.message });
+  }
+});
+
+// API: Get specific meeting by date
+app.get('/api/meetings/:date', (req, res) => {
+  try {
+    const date = req.params.date;
+    // Sanitize date to prevent directory traversal
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      return res.status(400).json({ error: 'Invalid date format. Use YYYY-MM-DD.' });
+    }
+
+    const filePath = path.join(MEETINGS_DIR, `standup-${date}.json`);
+    
+    if (!fs.existsSync(filePath)) {
+      return res.status(404).json({ error: 'Meeting not found' });
+    }
+
+    const content = fs.readFileSync(filePath, 'utf8');
+    const meeting = JSON.parse(content);
+    res.json(meeting);
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to load meeting', details: err.message });
+  }
+});
+
 app.listen(PORT, () => {
   console.log(`CEO Dashboard running at http://localhost:${PORT}`);
   console.log(`Dashboard: http://localhost:${PORT}`);
@@ -957,6 +1017,5 @@ app.listen(PORT, () => {
   console.log(`Recent Activity: http://localhost:${PORT}/api/activity`);
   console.log(`Strategy: http://localhost:${PORT}/api/strategy`);
   console.log(`Team Chat: http://localhost:${PORT}/api/team-chat`);
-  console.log(`Analytics: http://localhost:${PORT}/api/analytics`);
-  console.log(`KPIs: http://localhost:${PORT}/api/kpis`);
+  console.log(`Meetings: http://localhost:${PORT}/api/meetings`);
 });
