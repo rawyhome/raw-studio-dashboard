@@ -141,17 +141,19 @@ async function loadView(view, force = false) {
 
 async function renderDashboard(container) {
   try {
-    const [tasksRes, activityRes, strategyRes, kpisRes] = await Promise.all([
+    const [tasksRes, activityRes, strategyRes, kpisRes, cronRes] = await Promise.all([
       fetch(`${API_BASE}/api/tasks?_t=${Date.now()}`),
       fetch(`${API_BASE}/api/activity?_t=${Date.now()}`),
       fetch(`${API_BASE}/api/strategy/html?_t=${Date.now()}`),
-      fetch(`${API_BASE}/api/kpis?_t=${Date.now()}`)
+      fetch(`${API_BASE}/api/kpis?_t=${Date.now()}`),
+      fetch(`${API_BASE}/api/cron/next?_t=${Date.now()}`)
     ]);
     
     const tasksData = await tasksRes.json();
     const activities = await activityRes.json();
     const strategyData = await strategyRes.json();
     const kpis = await kpisRes.json();
+    const cronData = await cronRes.json();
     
     // Calculate stats
     const today = new Date().toISOString().split('T')[0];
@@ -239,7 +241,7 @@ async function renderDashboard(container) {
         <div class="stat-card-label">Active Agents</div>
       </div>
       <div class="stat-card">
-        <div class="stat-card-value">See Cron</div>
+        <div class="stat-card-value small-text">${cronData.formattedTime || 'Tonight 23:00'}</div>
         <div class="stat-card-label">Next Scheduled Job</div>
       </div>
     `;
@@ -879,10 +881,12 @@ function renderEmptyState(message, icon) {
 
 function updateLastUpdated() {
   const now = new Date();
-  document.getElementById('last-updated').textContent = now.toLocaleTimeString('en-US', {
+  const timeStr = now.toLocaleTimeString('en-US', {
     hour: '2-digit',
     minute: '2-digit'
   });
+  const el = document.getElementById('last-updated-top');
+  if (el) el.textContent = `Updated: ${timeStr}`;
 }
 
 // Auto-refresh

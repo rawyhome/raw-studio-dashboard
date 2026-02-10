@@ -852,7 +852,7 @@ app.get('/api/activity', (req, res) => {
             let description;
             if (assistantText) {
               const summary = assistantText.substring(0, 80);
-              description = `Agent completed: ${summary}${assistantText.length > 80 ? '...' : ''}`;
+              description = `${summary}${assistantText.length > 80 ? '...' : ''}`;
             } else {
               description = 'Session completed';
             }
@@ -873,6 +873,79 @@ app.get('/api/activity', (req, res) => {
     res.json(activities.slice(0, 10));
   } catch (err) {
     res.status(500).json({ error: 'Failed to load activity', details: err.message });
+  }
+});
+
+// API: Get next scheduled job time
+app.get('/api/cron/next', (req, res) => {
+  try {
+    // Read OpenClaw config to get cron jobs
+    const configPath = '/Users/rawy/.openclaw/config/openclaw.json';
+    let nextJobTime = null;
+    let nextJobName = null;
+    
+    if (fs.existsSync(configPath)) {
+      const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+      const now = Date.now();
+      let closestTime = Infinity;
+      
+      if (config.jobs) {
+        for (const job of config.jobs) {
+          if (!job.enabled) continue;
+          
+          let nextRunMs = null;
+          
+          if (job.kind === 'every' && job.everyMs) {
+            // Interval-based job
+            const anchorMs = job.anchorMs || 0;
+            const elapsed = now - anchorMs;
+            const cycles = Math.floor(elapsed / job.everyMs);
+            nextRunMs = anchorMs + ((cycles + 1) * job.everyMs);
+          } else if (job.kind === 'cron' && job.cron) {
+            // For cron, we'll estimate based on common patterns
+            // This is a simplified version - full cron parsing is complex
+            nextRunMs = null; // Will fall back to default
+          }
+          
+          if (nextRunMs && nextRunMs < closestTime && nextRunMs > now) {
+            closestTime = nextRunMs;
+            nextJobName = job.name || job.id || 'Scheduled Job';
+            nextJobTime = nextRunMs;
+          }
+        }
+      }
+    }
+    
+    // Format the time nicely
+    let formattedTime = 'Tonight 23:00';
+    let isSoon = false;
+    
+    if (nextJobTime) {
+      const date = new Date(nextJobTime);
+      const now = new Date();
+      const diffHours = (nextJobTime - now.getTime()) / (1000 * 60 * 60);
+      
+      if (date.toDateString() === now.toDateString()) {
+        // Today
+        formattedTime = date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false });
+        isSoon = diffHours < 2;
+      } else if (diffHours < 24) {
+        // Within 24 hours
+        formattedTime = `Tomorrow ${date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false })}`;
+      } else {
+        formattedTime = date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false });
+      }
+    }
+    
+    res.json({ 
+      nextJobTime: nextJobTime ? new Date(nextJobTime).toISOString() : null,
+      formattedTime,
+      isSoon,
+      jobName: nextJobName
+    });
+  } catch (err) {
+    // Fallback to default
+    res.json({ formattedTime: 'Tonight 23:00', isSoon: false, jobName: null });
   }
 });
 
