@@ -11,6 +11,53 @@ let expandedTasks = new Set();
 let strategyEditMode = false;
 let strategyExpanded = false;
 
+// ========== STATE MANAGEMENT FOR NO-FLASH REFRESH ==========
+const previousState = {
+  dashboard: null,
+  tasks: null,
+  analytics: null,
+  office: null,
+  agentStatus: null,
+  activity: null
+};
+
+// Cache for office animations - track which agents we've animated
+const officeAnimationState = {
+  lastAgentStatuses: {},
+  lastSessionIds: new Set()
+};
+
+// Incremental DOM update helper - only updates if content changed
+function incrementalUpdate(container, newHTML, viewKey) {
+  if (!container) return;
+  
+  // If this is the first render or force refresh, do full render
+  if (previousState[viewKey] === null) {
+    container.innerHTML = newHTML;
+    previousState[viewKey] = newHTML;
+    return;
+  }
+  
+  // If content hasn't changed, skip update
+  if (previousState[viewKey] === newHTML) {
+    return;
+  }
+  
+  // Content changed - update and cache
+  container.innerHTML = newHTML;
+  previousState[viewKey] = newHTML;
+}
+
+// Surgical update for specific elements within a view
+function updateElementIfChanged(parent, selector, newHTML) {
+  const el = parent.querySelector(selector);
+  if (el && el.innerHTML !== newHTML) {
+    el.innerHTML = newHTML;
+    return true;
+  }
+  return false;
+}
+
 // Initialize app
 document.addEventListener('DOMContentLoaded', () => {
   initNavigation();
@@ -48,6 +95,8 @@ function initNavigation() {
   });
 
   document.getElementById('btn-refresh').addEventListener('click', () => {
+    // Clear cache for current view to force refresh
+    previousState[currentView] = null;
     loadView(currentView, true);
     resetCountdown();
   });
@@ -89,7 +138,7 @@ function createMobileMenuToggle() {
   document.body.appendChild(btn);
 }
 
-// View Loading
+// View Loading with incremental updates
 async function loadView(view, force = false) {
   currentView = view;
   const content = document.getElementById('content');
@@ -98,12 +147,13 @@ async function loadView(view, force = false) {
   const titles = {
     dashboard: 'Dashboard',
     tasks: 'Task Board',
-    'team-chat': 'Team Chat',
+    office: 'Office',
     analytics: 'Analytics'
   };
   title.textContent = titles[view] || 'Dashboard';
   
-  if (!force || content.children.length === 0) {
+  // Only show loading spinner on first load, not on refresh
+  if (!force && previousState[view] === null) {
     content.innerHTML = '<div class="loading"><span class="spinner">⟳</span> Loading...</div>';
   }
   
@@ -118,8 +168,8 @@ async function loadView(view, force = false) {
       case 'tasks':
         await renderKanbanBoard(content);
         break;
-      case 'team-chat':
-        await renderTeamChat(content);
+      case 'office':
+        await renderOffice(content);
         break;
       case 'analytics':
         await renderAnalytics(content);
@@ -129,11 +179,14 @@ async function loadView(view, force = false) {
     updateLastUpdated();
   } catch (err) {
     content.classList.remove('view-enter');
-    content.innerHTML = `<div class="error-state">Error loading ${view}: ${err.message}</div>`;
+    // Only show error if we haven't rendered anything yet
+    if (previousState[view] === null) {
+      content.innerHTML = `<div class="error-state">Error loading ${view}: ${err.message}</div>`;
+    }
   }
 }
 
-// ========== DASHBOARD VIEW ==========
+// ========== DASHBOARD VIEW (Incremental) ==========
 
 async function renderDashboard(container) {
   try {
@@ -160,11 +213,11 @@ async function renderDashboard(container) {
         <div class="activity-feed-header">
           📝 Recent Activity
         </div>
-        <div class="activity-feed-list">
+        <div class="activity-feed-list" id="activity-list">
           ${activities.length === 0 
             ? '<div class="activity-empty">No recent activity</div>'
             : activities.map(a => `
-              <div class="activity-item">
+              <div class="activity-item" data-activity-id="${a.id || a.timestamp}">
                 <span class="activity-timestamp">${formatTime(a.timestamp)}</span>
                 <span class="activity-agent-icon">${getAgentEmoji(a.agent)}</span>
                 <span class="activity-description">${escapeHtml(a.description)}</span>
@@ -181,11 +234,11 @@ async function renderDashboard(container) {
         <div class="action-items-header">
           🚨 Action Items
         </div>
-        <div class="action-items-list">
+        <div class="action-items-list" id="action-items-list">
           ${actionItems.length === 0
             ? '<div class="activity-empty">No action items</div>'
             : actionItems.map(item => `
-              <div class="action-item">
+              <div class="action-item" data-task-id="${item.id}">
                 <span class="action-item-type">${item.status === 'blocked' ? 'Blocked' : 'Needs Approval'}</span>
                 <div class="action-item-content">
                   <div class="action-item-title">${escapeHtml(item.title)}</div>
@@ -230,11 +283,13 @@ async function renderDashboard(container) {
       </div>
     `;
     
-    html += '</div>'; // End dashboard-content
+    html += '</div>';
     
-    container.innerHTML = html;
+    incrementalUpdate(container, html, 'dashboard');
   } catch (err) {
-    container.innerHTML = `<div class="error-state">Error loading dashboard: ${err.message}</div>`;
+    if (previousState.dashboard === null) {
+      container.innerHTML = `<div class="error-state">Error loading dashboard: ${err.message}</div>`;
+    }
   }
 }
 
@@ -249,11 +304,13 @@ function toggleStrategyPanel() {
 function enableStrategyEdit() {
   strategyEditMode = true;
   strategyExpanded = true;
+  previousState.dashboard = null; // Force refresh
   loadView('dashboard', true);
 }
 
 function cancelStrategyEdit() {
   strategyEditMode = false;
+  previousState.dashboard = null; // Force refresh
   loadView('dashboard', true);
 }
 
@@ -270,6 +327,7 @@ async function saveStrategy(event) {
     
     if (response.ok) {
       strategyEditMode = false;
+      previousState.dashboard = null; // Force refresh
       loadView('dashboard', true);
     } else {
       const error = await response.json();
@@ -280,7 +338,7 @@ async function saveStrategy(event) {
   }
 }
 
-// ========== KANBAN BOARD VIEW ==========
+// ========== KANBAN BOARD VIEW (Incremental) ==========
 
 async function renderKanbanBoard(container) {
   const response = await fetch(`${API_BASE}/api/tasks?_t=${Date.now()}`);
@@ -311,7 +369,7 @@ async function renderKanbanBoard(container) {
   
   for (const [key, column] of Object.entries(columns)) {
     html += `
-      <div class="kanban-column">
+      <div class="kanban-column" data-column="${key}">
         <div class="kanban-column-header ${column.class}">
           <span>${column.title}</span>
           <span class="kanban-column-count">${column.tasks.length}</span>
@@ -327,7 +385,7 @@ async function renderKanbanBoard(container) {
   }
   
   html += '</div>';
-  container.innerHTML = html;
+  incrementalUpdate(container, html, 'tasks');
 }
 
 function renderKanbanCard(task) {
@@ -378,160 +436,427 @@ function toggleTaskExpand(taskId) {
     expandedTasks.add(taskId);
   }
   if (currentView === 'tasks') {
+    previousState.tasks = null; // Force refresh to show expanded state
     const content = document.getElementById('content');
     renderKanbanBoard(content);
   }
 }
 
-// ========== TEAM CHAT VIEW ==========
+// ========== VIRTUAL OFFICE VIEW ==========
 
-async function renderTeamChat(container) {
-  const response = await fetch(`${API_BASE}/api/team-chat?agent=${currentChatFilter}&_t=${Date.now()}`);
-  const sessions = await response.json();
-
-  let html = '<div class="unified-chat-container">';
-  
-  // Apple Segmented Control for filters
-  html += `
-    <div class="chat-filter-bar">
-      <button class="chat-filter-btn ${currentChatFilter === 'all' ? 'active' : ''}" onclick="setChatFilter('all')">All</button>
-      <button class="chat-filter-btn ${currentChatFilter === 'dev' ? 'active' : ''}" onclick="setChatFilter('dev')">Dev</button>
-      <button class="chat-filter-btn ${currentChatFilter === 'scout' ? 'active' : ''}" onclick="setChatFilter('scout')">Scout</button>
-      <button class="chat-filter-btn ${currentChatFilter === 'content' ? 'active' : ''}" onclick="setChatFilter('content')">Content</button>
-    </div>
-  `;
-
-  if (sessions.length === 0) {
-    html += renderEmptyState('No team conversations found', '💬');
-    html += '</div>';
-    container.innerHTML = html;
-    return;
-  }
-
-  html += `
-    <div class="unified-chat-header">
-      <span class="unified-chat-title">💬 Team Chat</span>
-      <span class="unified-chat-count">${sessions.length} sessions</span>
-    </div>
-    <div class="unified-chat-timeline" id="chat-timeline">
-  `;
-
-  sessions.forEach((session, index) => {
-    const agent = session.agent;
-    const agentColor = getAgentColorClass(agent);
-    const agentEmoji = getAgentEmoji(agent);
-    const sessionTime = session.timestamp ? formatDateTime(session.timestamp) : '';
+async function renderOffice(container) {
+  try {
+    // Fetch agent status and recent activity
+    const [statusRes, activityRes] = await Promise.all([
+      fetch(`${API_BASE}/api/agent-status?_t=${Date.now()}`),
+      fetch(`${API_BASE}/api/activity?limit=20&_t=${Date.now()}`)
+    ]);
     
-    const instruction = session.messages.find(m => m.role === 'user');
-    const result = session.messages.find(m => m.role === 'assistant');
+    const agentStatuses = await statusRes.json();
+    const activities = await activityRes.json();
     
-    if (index > 0) {
-      html += `<div class="session-separator"></div>`;
-    }
+    // Build office scene
+    let html = '<div class="virtual-office-container">';
     
-    html += `<div class="session-pair" data-session-id="${session.sessionId}">`;
+    // Office scene with SVG connections
+    html += '<div class="office-scene" id="office-scene">';
     
+    // SVG connection lines
     html += `
-      <div class="session-pair-header">
-        <div class="session-agent-badge ${agentColor}">
-          <span class="session-agent-emoji">${agentEmoji}</span>
-          <span class="session-agent-name">${agent}</span>
+      <svg class="office-connections" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid slice">
+        <path class="connection-line" id="line-scout" d="M 500 300 Q 350 200 160 130" />
+        <path class="connection-line" id="line-content" d="M 500 300 Q 650 200 840 130" />
+        <path class="connection-line" id="line-dev" d="M 500 300 Q 350 400 160 470" />
+        <path class="connection-line" id="line-ops" d="M 500 300 Q 650 400 840 470" />
+      </svg>
+    `;
+    
+    // Agent desks
+    const agents = ['scout', 'content', 'dev', 'ops'];
+    const agentEmojis = { scout: '🔍', content: '✍️', dev: '💻', ops: '🔧' };
+    
+    agents.forEach(agent => {
+      const status = agentStatuses[agent] || { status: 'idle', task: null };
+      const isWorking = status.status === 'working';
+      const taskText = status.task || (isWorking ? 'Processing...' : 'No active task');
+      const displayTask = taskText.length > 40 ? taskText.substring(0, 40) + '...' : taskText;
+      
+      // Count completed tasks for this agent today
+      const completedToday = activities.filter(a => 
+        a.agent === agent && 
+        a.description?.toLowerCase().includes('completed')
+      ).length;
+      
+      html += `
+        <div class="agent-desk ${isWorking ? 'working' : ''}" 
+             data-agent="${agent}" 
+             onclick="openAgentPanel('${agent}')">
+          <div class="desk-avatar">${agentEmojis[agent]}</div>
+          <div class="desk-name">${agent.charAt(0).toUpperCase() + agent.slice(1)}</div>
+          <div class="desk-status">
+            <span class="status-dot ${status.status}"></span>
+            <span>${status.status}</span>
+          </div>
+          <div class="desk-task">${escapeHtml(displayTask)}</div>
+          <div class="typing-indicator">
+            <span class="typing-dot" style="color: var(--agent-${agent})"></span>
+            <span class="typing-dot" style="color: var(--agent-${agent})"></span>
+            <span class="typing-dot" style="color: var(--agent-${agent})"></span>
+          </div>
+          <div class="task-stack">
+            ${Array(5).fill(0).map((_, i) => `
+              <div class="task-stack-dot ${i < completedToday ? 'completed' : ''}"></div>
+            `).join('')}
+          </div>
         </div>
-        <time class="session-time">${sessionTime}</time>
+      `;
+    });
+    
+    // Rawy's desk (center)
+    const rawyStatus = getRawyStatus(agentStatuses);
+    html += `
+      <div class="rawy-desk" onclick="openRawyPanel()">
+        <div class="desk-avatar">⚙️</div>
+        <div class="desk-name">Rawy</div>
+        <div class="rawy-status">${rawyStatus}</div>
       </div>
     `;
     
-    if (instruction) {
-      const messageId = `${session.sessionId}-instruction`;
-      const content = renderExpandableContent(instruction.content, messageId, 200);
-      html += `
-        <div class="session-message instruction">
-          <div class="message-avatar agent-rawy">
-            <span class="avatar-emoji">⚙️</span>
-          </div>
-          <div class="session-message-body">
-            <div class="session-message-header">
-              <span class="message-from agent-rawy">Rawy</span>
-              <span class="message-arrow">→</span>
-              <span class="message-to ${agentColor}">@${agent}</span>
-            </div>
-            <div class="message-content">${content}</div>
-          </div>
-        </div>
-      `;
-    }
+    html += '</div>'; // End office-scene
     
-    if (result) {
-      const messageId = `${session.sessionId}-result`;
-      const content = renderExpandableContent(result.content, messageId, 300);
-      
-      html += `
-        <div class="session-message result ${agentColor}">
-          <div class="message-avatar ${agentColor}">
-            <span class="avatar-emoji">${agentEmoji}</span>
-          </div>
-          <div class="session-message-body">
-            <div class="session-message-header">
-              <span class="message-from ${agentColor}">${agent}</span>
-              <span class="message-arrow">→</span>
-              <span class="message-to agent-rawy">@Rawy</span>
-            </div>
-            <div class="message-content">${content}</div>
-          </div>
-        </div>
-      `;
-    }
+    // Office stats below
+    const totalCompleted = activities.filter(a => 
+      a.description?.toLowerCase().includes('completed')
+    ).length;
+    const activeAgents = agents.filter(a => agentStatuses[a]?.status === 'working').length;
     
-    html += `</div>`;
-  });
+    html += `
+      <div class="office-stats">
+        <div class="office-stat">
+          <div class="office-stat-value">${activeAgents}</div>
+          <div class="office-stat-label">Active Now</div>
+        </div>
+        <div class="office-stat">
+          <div class="office-stat-value">${totalCompleted}</div>
+          <div class="office-stat-label">Completed Today</div>
+        </div>
+        <div class="office-stat">
+          <div class="office-stat-value">${activities.length}</div>
+          <div class="office-stat-label">Recent Activities</div>
+        </div>
+      </div>
+    `;
+    
+    html += '</div>'; // End container
+    
+    incrementalUpdate(container, html, 'office');
+    
+    // Trigger animations based on state changes
+    triggerOfficeAnimations(agentStatuses, activities);
+    
+  } catch (err) {
+    if (previousState.office === null) {
+      container.innerHTML = `<div class="error-state">Error loading office: ${err.message}</div>`;
+    }
+  }
+}
 
-  html += `
+function getRawyStatus(agentStatuses) {
+  const working = Object.entries(agentStatuses).filter(([_, s]) => s.status === 'working');
+  if (working.length === 0) return 'Monitoring team...';
+  if (working.length === 1) return `Managing ${working[0][0]}...`;
+  return `Managing ${working.length} agents...`;
+}
+
+function triggerOfficeAnimations(newStatuses, activities) {
+  const scene = document.getElementById('office-scene');
+  if (!scene) return;
+  
+  // Check for state changes and trigger animations
+  Object.entries(newStatuses).forEach(([agent, status]) => {
+    const prevStatus = officeAnimationState.lastAgentStatuses[agent];
+    
+    // New working state - trigger delegation animation
+    if (status.status === 'working' && (!prevStatus || prevStatus.status !== 'working')) {
+      triggerDelegationAnimation(agent, status.task);
+    }
+    
+    // Completed - trigger completion animation
+    if (status.status === 'idle' && prevStatus?.status === 'working') {
+      triggerCompletionAnimation(agent);
+    }
+  });
+  
+  // Update cached state
+  officeAnimationState.lastAgentStatuses = JSON.parse(JSON.stringify(newStatuses));
+}
+
+function triggerDelegationAnimation(agent, taskText) {
+  const scene = document.getElementById('office-scene');
+  if (!scene) return;
+  
+  // Animate connection line
+  const line = document.getElementById(`line-${agent}`);
+  if (line) {
+    line.classList.add('active', 'delegating');
+    line.style.stroke = getComputedStyle(document.documentElement).getPropertyValue(`--agent-${agent}`).trim();
+    
+    setTimeout(() => {
+      line.classList.remove('active', 'delegating');
+      line.style.stroke = '';
+    }, 1000);
+  }
+  
+  // Create flying task card
+  const card = document.createElement('div');
+  card.className = 'flying-card delegating';
+  card.textContent = taskText && taskText.length > 25 ? taskText.substring(0, 25) + '...' : (taskText || 'New Task');
+  card.style.left = 'calc(50% - 40px)';
+  card.style.top = 'calc(50% - 15px)';
+  
+  // Set destination based on agent position
+  const destinations = {
+    scout: { left: '80px', top: '130px' },
+    content: { right: '80px', top: '130px' },
+    dev: { left: '80px', bottom: '130px' },
+    ops: { right: '80px', bottom: '130px' }
+  };
+  
+  const dest = destinations[agent];
+  Object.assign(card.style, dest);
+  
+  scene.appendChild(card);
+  setTimeout(() => card.remove(), 1000);
+}
+
+function triggerCompletionAnimation(agent) {
+  const scene = document.getElementById('office-scene');
+  if (!scene) return;
+  
+  // Animate connection line
+  const line = document.getElementById(`line-${agent}`);
+  if (line) {
+    line.classList.add('active', 'completing');
+    line.style.stroke = 'var(--accent-green)';
+    
+    setTimeout(() => {
+      line.classList.remove('active', 'completing');
+      line.style.stroke = '';
+    }, 1000);
+  }
+  
+  // Create flying result card
+  const card = document.createElement('div');
+  card.className = 'flying-card completing success';
+  card.textContent = '✅ Complete';
+  
+  // Start from agent position
+  const starts = {
+    scout: { left: '160px', top: '130px' },
+    content: { right: '160px', top: '130px' },
+    dev: { left: '160px', bottom: '130px' },
+    ops: { right: '160px', bottom: '130px' }
+  };
+  
+  const start = starts[agent];
+  Object.assign(card.style, start);
+  card.style.left = start.left || 'auto';
+  card.style.right = start.right || 'auto';
+  card.style.top = start.top || 'auto';
+  card.style.bottom = start.bottom || 'auto';
+  
+  // Animate to center
+  scene.appendChild(card);
+  
+  // Update animation destination via CSS custom properties or direct style
+  setTimeout(() => {
+    card.style.left = 'calc(50% - 40px)';
+    card.style.right = 'auto';
+    card.style.top = 'calc(50% - 15px)';
+    card.style.bottom = 'auto';
+  }, 50);
+  
+  setTimeout(() => card.remove(), 1000);
+}
+
+function openAgentPanel(agent) {
+  // Fetch agent history and show side panel
+  fetch(`${API_BASE}/api/team-chat?agent=${agent}&limit=5&_t=${Date.now()}`)
+    .then(res => res.json())
+    .then(sessions => {
+      showSidePanel(agent, sessions);
+    })
+    .catch(err => console.error('Failed to load agent history:', err));
+}
+
+function openRawyPanel() {
+  // Show Rawy's delegation summary
+  fetch(`${API_BASE}/api/activity?limit=10&_t=${Date.now()}`)
+    .then(res => res.json())
+    .then(activities => {
+      showRawyPanel(activities);
+    })
+    .catch(err => console.error('Failed to load Rawy activity:', err));
+}
+
+function showSidePanel(agent, sessions) {
+  // Remove existing panel
+  const existing = document.getElementById('side-panel-overlay');
+  if (existing) existing.remove();
+  
+  const agentEmojis = { scout: '🔍', content: '✍️', dev: '💻', ops: '🔧' };
+  const agentColors = { 
+    scout: 'var(--agent-scout)', 
+    content: 'var(--agent-content)', 
+    dev: 'var(--agent-dev)', 
+    ops: 'var(--agent-ops)' 
+  };
+  
+  let interactionsHTML = '';
+  if (sessions.length === 0) {
+    interactionsHTML = '<p style="color: var(--text-tertiary); font-size: 13px;">No recent interactions</p>';
+  } else {
+    sessions.slice(0, 5).forEach(session => {
+      const instruction = session.messages.find(m => m.role === 'user');
+      const result = session.messages.find(m => m.role === 'assistant');
+      const time = session.timestamp ? formatDateTime(session.timestamp) : 'Unknown';
+      
+      interactionsHTML += `
+        <div class="interaction-item">
+          <div class="interaction-item-header">
+            <span>${time}</span>
+            <span class="interaction-item-direction">Rawy → ${agent}</span>
+          </div>
+          ${instruction ? `<div class="interaction-item-content">${escapeHtml(instruction.content.substring(0, 100))}${instruction.content.length > 100 ? '...' : ''}</div>` : ''}
+          ${result ? `<div class="interaction-item-result">${escapeHtml(result.content.substring(0, 100))}${result.content.length > 100 ? '...' : ''}</div>` : ''}
+        </div>
+      `;
+    });
+  }
+  
+  const panel = document.createElement('div');
+  panel.id = 'side-panel-overlay';
+  panel.className = 'side-panel-overlay';
+  panel.innerHTML = `
+    <div class="side-panel active">
+      <div class="side-panel-header">
+        <div class="side-panel-title">
+          <span class="side-panel-avatar">${agentEmojis[agent]}</span>
+          <span style="color: ${agentColors[agent]}">${agent.charAt(0).toUpperCase() + agent.slice(1)}</span>
+        </div>
+        <button class="side-panel-close" onclick="closeSidePanel()">×</button>
+      </div>
+      <div class="side-panel-content">
+        <div class="side-panel-section">
+          <div class="side-panel-section-title">Status</div>
+          <div class="side-panel-info-row">
+            <span class="side-panel-info-label">Current State</span>
+            <span class="side-panel-info-value" id="panel-agent-status">Loading...</span>
+          </div>
+          <div class="side-panel-info-row">
+            <span class="side-panel-info-label">Model</span>
+            <span class="side-panel-info-value">Kimi K2.5</span>
+          </div>
+        </div>
+        
+        <div class="side-panel-section">
+          <div class="side-panel-section-title">Recent Interactions</div>
+          ${interactionsHTML}
+        </div>
       </div>
     </div>
   `;
   
-  container.innerHTML = html;
+  document.body.appendChild(panel);
+  
+  // Fetch current status
+  fetch(`${API_BASE}/api/agent-status?_t=${Date.now()}`)
+    .then(res => res.json())
+    .then(statuses => {
+      const statusEl = document.getElementById('panel-agent-status');
+      if (statusEl && statuses[agent]) {
+        statusEl.textContent = statuses[agent].status;
+        statusEl.style.color = statuses[agent].status === 'working' ? agentColors[agent] : 'var(--text-secondary)';
+      }
+    });
+  
+  // Close on overlay click
+  panel.addEventListener('click', (e) => {
+    if (e.target === panel) closeSidePanel();
+  });
+  
+  // Animate in
+  requestAnimationFrame(() => panel.classList.add('active'));
 }
 
-function setChatFilter(filter) {
-  currentChatFilter = filter;
-  loadView('team-chat', true);
-}
-
-function renderExpandableContent(text, messageId, maxLength) {
-  if (text.length <= maxLength) {
-    return escapeHtml(text);
-  }
+function showRawyPanel(activities) {
+  const existing = document.getElementById('side-panel-overlay');
+  if (existing) existing.remove();
   
-  const isExpanded = expandedMessages.has(messageId);
-  const displayText = isExpanded ? text : text.substring(0, maxLength) + '...';
-  const buttonText = isExpanded ? 'Show less' : 'Show more';
+  const delegations = activities.filter(a => 
+    a.description?.toLowerCase().includes('delegat') ||
+    a.description?.toLowerCase().includes('sent to')
+  );
   
-  return `
-    <div class="message-content-truncated" id="content-${messageId}">
-      ${escapeHtml(displayText)}
-      <button class="show-more-btn" onclick="toggleMessage('${messageId}', '${escapeHtml(text).replace(/'/g, "\\'")}', ${maxLength})">
-        ${buttonText}
-      </button>
+  const panel = document.createElement('div');
+  panel.id = 'side-panel-overlay';
+  panel.className = 'side-panel-overlay';
+  panel.innerHTML = `
+    <div class="side-panel active">
+      <div class="side-panel-header">
+        <div class="side-panel-title">
+          <span class="side-panel-avatar">⚙️</span>
+          <span style="color: var(--agent-rawy)">Rawy</span>
+        </div>
+        <button class="side-panel-close" onclick="closeSidePanel()">×</button>
+      </div>
+      <div class="side-panel-content">
+        <div class="side-panel-section">
+          <div class="side-panel-section-title">Today's Activity</div>
+          <div class="side-panel-info-row">
+            <span class="side-panel-info-label">Delegations Sent</span>
+            <span class="side-panel-info-value">${delegations.length}</span>
+          </div>
+          <div class="side-panel-info-row">
+            <span class="side-panel-info-label">Total Activities</span>
+            <span class="side-panel-info-value">${activities.length}</span>
+          </div>
+        </div>
+        
+        <div class="side-panel-section">
+          <div class="side-panel-section-title">Recent Delegations</div>
+          ${delegations.length === 0 ? '<p style="color: var(--text-tertiary); font-size: 13px;">No recent delegations</p>' : 
+            delegations.slice(0, 5).map(d => `
+              <div class="interaction-item">
+                <div class="interaction-item-header">
+                  <span>${formatDateTime(d.timestamp)}</span>
+                  <span class="interaction-item-direction">→ ${d.agent}</span>
+                </div>
+                <div class="interaction-item-content">${escapeHtml(d.description)}</div>
+              </div>
+            `).join('')
+          }
+        </div>
+      </div>
     </div>
   `;
+  
+  document.body.appendChild(panel);
+  panel.addEventListener('click', (e) => {
+    if (e.target === panel) closeSidePanel();
+  });
+  requestAnimationFrame(() => panel.classList.add('active'));
 }
 
-function toggleMessage(messageId, fullText, maxLength) {
-  const contentEl = document.getElementById(`content-${messageId}`);
-  const isExpanded = expandedMessages.has(messageId);
-  
-  if (isExpanded) {
-    expandedMessages.delete(messageId);
-    const truncated = fullText.substring(0, maxLength) + '...';
-    contentEl.innerHTML = `${escapeHtml(truncated)}<button class="show-more-btn" onclick="toggleMessage('${messageId}', '${fullText.replace(/'/g, "\\'")}', ${maxLength})">Show more</button>`;
-  } else {
-    expandedMessages.add(messageId);
-    contentEl.innerHTML = `${escapeHtml(fullText)}<button class="show-more-btn" onclick="toggleMessage('${messageId}', '${fullText.replace(/'/g, "\\'")}', ${maxLength})">Show less</button>`;
+function closeSidePanel() {
+  const panel = document.getElementById('side-panel-overlay');
+  if (panel) {
+    panel.classList.remove('active');
+    setTimeout(() => panel.remove(), 300);
   }
 }
 
-// ========== ANALYTICS VIEW ==========
+// ========== ANALYTICS VIEW (Incremental) ==========
 
 async function renderAnalytics(container) {
   try {
@@ -584,7 +909,7 @@ async function renderAnalytics(container) {
       </div>
     `;
     
-    html += '</div>'; // End KPI cards
+    html += '</div>';
     
     // Analytics Grid
     html += '<div class="analytics-grid">';
@@ -613,7 +938,7 @@ async function renderAnalytics(container) {
       </div>
     `;
     
-    // Tokens - simplified (hidden in CSS)
+    // Tokens
     html += `
       <div class="analytics-card">
         <div class="analytics-card-header">
@@ -659,7 +984,7 @@ async function renderAnalytics(container) {
       </div>
     `;
     
-    html += '</div>'; // End analytics-grid
+    html += '</div>';
     
     // Agent Comparison Table
     html += `
@@ -701,11 +1026,13 @@ async function renderAnalytics(container) {
       </div>
     `;
     
-    html += '</div>'; // End analytics-container
+    html += '</div>';
     
-    container.innerHTML = html;
+    incrementalUpdate(container, html, 'analytics');
   } catch (err) {
-    container.innerHTML = `<div class="error-state">Error loading analytics: ${err.message}</div>`;
+    if (previousState.analytics === null) {
+      container.innerHTML = `<div class="error-state">Error loading analytics: ${err.message}</div>`;
+    }
   }
 }
 
@@ -731,7 +1058,7 @@ function getAgentEmoji(agent) {
     marco: '👔',
     unassigned: '❓',
     main: '⚙️',
-    ops: '⚙️'
+    ops: '🔧'
   };
   return emojis[agent?.toLowerCase()] || '👤';
 }
@@ -800,16 +1127,27 @@ function updateLastUpdated() {
   if (el) el.textContent = `Updated: ${timeStr}`;
 }
 
-// Auto-refresh
+// Auto-refresh with smart polling intervals
 function startAutoRefresh() {
   if (refreshInterval) clearInterval(refreshInterval);
   if (countdownInterval) clearInterval(countdownInterval);
   
+  // Main refresh every 60 seconds
   refreshInterval = setInterval(() => {
-    console.log('[Auto-refresh] Reloading view:', currentView);
+    console.log('[Auto-refresh] Incremental update for view:', currentView);
     loadView(currentView, true);
     resetCountdown();
   }, 60000);
+  
+  // Office view gets more frequent agent status updates (every 10s)
+  setInterval(() => {
+    if (currentView === 'office') {
+      renderAgentStatusPanel();
+      // Trigger incremental office update without full re-render
+      const content = document.getElementById('content');
+      if (content) renderOffice(content);
+    }
+  }, 10000);
   
   countdownInterval = setInterval(() => {
     countdownValue--;
@@ -831,18 +1169,19 @@ function resetCountdown() {
   }
 }
 
-// Render Agent Status Panel
+// Render Agent Status Panel (incremental)
 async function renderAgentStatusPanel() {
   try {
     const response = await fetch(`${API_BASE}/api/agent-status?_t=${Date.now()}`);
     const statuses = await response.json();
     
+    // Skip if no change
+    const statusJSON = JSON.stringify(statuses);
+    if (previousState.agentStatus === statusJSON) return;
+    previousState.agentStatus = statusJSON;
+    
     const existingPanel = document.getElementById('agent-status-panel');
-    if (existingPanel) {
-      existingPanel.innerHTML = '';
-    } else {
-      return;
-    }
+    if (!existingPanel) return;
     
     let html = '<div class="agent-status-cards">';
     
@@ -895,6 +1234,9 @@ async function updateTaskStatus(taskId, status) {
     });
     
     if (response.ok) {
+      // Clear caches to force refresh
+      previousState.tasks = null;
+      previousState.dashboard = null;
       loadView(currentView, true);
     } else {
       const error = await response.json();
@@ -987,6 +1329,7 @@ async function submitNewTask(event) {
     
     if (response.ok) {
       closeNewTaskModal();
+      previousState.tasks = null;
       loadView('tasks', true);
     } else {
       const error = await response.json();
