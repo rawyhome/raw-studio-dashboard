@@ -552,6 +552,51 @@ body {
 .agent-avatar.scout { background: rgba(74, 222, 128, 0.2); }
 .agent-avatar.content { background: rgba(245, 158, 11, 0.2); }
 .agent-avatar.ops { background: rgba(154, 154, 154, 0.2); }
+.agent-avatar.rawy { background: rgba(167, 139, 250, 0.3); border: 2px solid rgba(167, 139, 250, 0.5); }
+
+/* Manager Card */
+.agent-card.manager {
+  background: linear-gradient(135deg, rgba(167, 139, 250, 0.15) 0%, var(--bg-secondary) 100%);
+  border-color: rgba(167, 139, 250, 0.3);
+  border-left: 3px solid rgba(167, 139, 250, 0.6);
+}
+
+.agent-card.manager:hover {
+  background: linear-gradient(135deg, rgba(167, 139, 250, 0.2) 0%, var(--bg-tertiary) 100%);
+  border-color: rgba(167, 139, 250, 0.4);
+}
+
+.agent-role {
+  font-size: 11px;
+  color: rgba(167, 139, 250, 0.9);
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-top: 2px;
+}
+
+/* Team Separator */
+.team-separator {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+  margin: var(--spacing-md) 0 var(--spacing-sm) 0;
+  padding: 0 var(--spacing-xs);
+}
+
+.team-separator-line {
+  flex: 1;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.team-separator-label {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--text-muted);
+}
 
 .agent-info {
   flex: 1;

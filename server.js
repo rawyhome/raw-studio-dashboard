@@ -23,7 +23,8 @@ const AGENT_WORKSPACES = {
   content: '/Users/rawy/.openclaw/workspace-content',
   ops: '/Users/rawy/.openclaw/workspace-ops',
   atlas: '/Users/rawy/.openclaw/workspace-atlas',
-  ledger: '/Users/rawy/.openclaw/workspace-ledger'
+  ledger: '/Users/rawy/.openclaw/workspace-ledger',
+  rawy: '/Users/rawy/.openclaw/workspace'
 };
 
 // Session paths for Team Chat
@@ -43,7 +44,8 @@ const AGENT_SESSION_PATHS = {
   content: '/Users/rawy/.openclaw/agents/content/sessions',
   ops: '/Users/rawy/.openclaw/agents/ops/sessions',
   atlas: '/Users/rawy/.openclaw/agents/atlas/sessions',
-  ledger: '/Users/rawy/.openclaw/agents/ledger/sessions'
+  ledger: '/Users/rawy/.openclaw/agents/ledger/sessions',
+  rawy: '/Users/rawy/.openclaw/agents/main/sessions'
 };
 
 // Analytics data storage

@@ -123,12 +123,42 @@ async function loadAgents(force = false) {
 
 function renderAgents() {
   const container = document.getElementById('agents-list');
-  const agents = ['dev', 'scout', 'content', 'ops', 'atlas', 'ledger'];
-  const agentEmojis = { dev: '💻', scout: '🔍', content: '✍️', ops: '🔧', atlas: '🌍', ledger: '💰' };
+  const teamAgents = ['dev', 'scout', 'content', 'ops', 'atlas', 'ledger'];
+  const agentEmojis = { dev: '💻', scout: '🔍', content: '✍️', ops: '🔧', atlas: '🌍', ledger: '💰', rawy: '🎬' };
+  const agentRoles = { dev: 'Dev', scout: 'Scout', content: 'Content', ops: 'Ops', atlas: 'Atlas', ledger: 'Ledger', rawy: 'COO' };
 
   let html = '';
 
-  for (const agent of agents) {
+  // Render Rawy (Manager) at the top
+  const rawyStatus = agentsData['rawy'] || { status: 'idle', lastActiveMinutes: null };
+  const rawyStatusInfo = getStatusInfo(rawyStatus.status);
+  html += `
+    <div class="agent-card manager" data-agent="rawy" onclick="showAgentDetailModal('rawy')">
+      <div class="agent-card-main">
+        <div class="agent-avatar rawy">${agentEmojis['rawy']}</div>
+        <div class="agent-info">
+          <div class="agent-name">Rawy</div>
+          <div class="agent-role">${agentRoles['rawy']}</div>
+          <div class="agent-status-row">
+            <span class="agent-status-badge ${rawyStatusInfo.class}">${rawyStatusInfo.label}</span>
+          </div>
+          <div class="agent-time">${formatLastActive(rawyStatus.lastActiveMinutes)}</div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  // Separator with TEAM label
+  html += `
+    <div class="team-separator">
+      <div class="team-separator-line"></div>
+      <span class="team-separator-label">TEAM</span>
+      <div class="team-separator-line"></div>
+    </div>
+  `;
+
+  // Render team agents
+  for (const agent of teamAgents) {
     const status = agentsData[agent] || { status: 'idle', lastActiveMinutes: null };
     const statusInfo = getStatusInfo(status.status);
     const collabInfo = getAgentCollabInfo(agent);
@@ -156,7 +186,8 @@ function renderAgents() {
 async function showAgentDetailModal(agent) {
   const overlay = document.getElementById('expanded-overlay');
   const content = document.getElementById('expanded-content');
-  const agentEmojis = { dev: '💻', scout: '🔍', content: '✍️', ops: '🔧', atlas: '🌍', ledger: '💰' };
+  const agentEmojis = { dev: '💻', scout: '🔍', content: '✍️', ops: '🔧', atlas: '🌍', ledger: '💰', rawy: '🎬' };
+  const agentRoles = { dev: 'Developer', scout: 'Scout', content: 'Content', ops: 'Ops', atlas: 'Atlas', ledger: 'Ledger', rawy: 'COO' };
   const status = agentsData[agent] || { status: 'idle', lastActiveMinutes: null };
   const statusInfo = getStatusInfo(status.status);
 
@@ -180,10 +211,11 @@ async function showAgentDetailModal(agent) {
 
   let html = `
     <div class="expanded-header">
-      <span class="timeline-card-type" style="background: var(--agent-${agent}); color: white;">${agentEmojis[agent]} Agent</span>
+      <span class="timeline-card-type" style="background: var(--agent-${agent}, #6366f1); color: white;">${agentEmojis[agent]} Agent</span>
       <h2>${agentEmojis[agent]} ${agent.charAt(0).toUpperCase() + agent.slice(1)}</h2>
       <div style="margin-top: var(--spacing-sm); display: flex; gap: var(--spacing-md); align-items: center;">
         <span class="card-badge ${statusInfo.class}">${statusInfo.label}</span>
+        <span style="color: var(--text-secondary);">${agentRoles[agent]}</span>
         <span style="color: var(--text-secondary);">Last active: ${formatLastActive(status.lastActiveMinutes)}</span>
       </div>
     </div>
@@ -869,8 +901,8 @@ function getAgentEmoji(agent) {
     ops: '🔧',
     atlas: '🌍',
     ledger: '💰',
-    rawy: '⚙️',
-    main: '⚙️'
+    rawy: '🎬',
+    main: '🎬'
   };
   return emojis[agent] || '👤';
 }
