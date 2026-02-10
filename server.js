@@ -16,6 +16,7 @@ app.use('/api', (req, res, next) => {
 
 const WORKSPACE_ROOT = '/Users/rawy/.openclaw/workspace';
 const MEETINGS_DIR = path.join(WORKSPACE_ROOT, 'meetings');
+const COLLABS_DIR = path.join(WORKSPACE_ROOT, 'collabs');
 const AGENT_WORKSPACES = {
   dev: '/Users/rawy/.openclaw/workspace-dev',
   scout: '/Users/rawy/.openclaw/workspace-scout',
@@ -1009,6 +1010,260 @@ app.get('/api/meetings/:date', (req, res) => {
   }
 });
 
+// ===========================================
+// COLLABORATION API ENDPOINTS
+// ===========================================
+
+// API: Get active collaborations for agent status (used by Virtual Office)
+// NOTE: This must come BEFORE /api/collabs/:id to avoid being matched as an ID
+app.get('/api/collabs/active', (req, res) => {
+  try {
+    if (!fs.existsSync(COLLABS_DIR)) {
+      return res.json({ active: [] });
+    }
+
+    const files = fs.readdirSync(COLLABS_DIR)
+      .filter(f => f.endsWith('.json') && f.startsWith('collab-'));
+
+    const activeCollabs = [];
+
+    for (const file of files) {
+      const filePath = path.join(COLLABS_DIR, file);
+      try {
+        const content = fs.readFileSync(filePath, 'utf8');
+        const collab = JSON.parse(content);
+        
+        // Only include open or escalated collaborations
+        if (collab.status === 'open' || collab.status === 'escalated') {
+          activeCollabs.push({
+            id: collab.id,
+            initiator: collab.initiator,
+            tagged: collab.tagged,
+            status: collab.status,
+            currentRound: collab.currentRound || 1,
+            lastActivity: collab.exchanges.length > 0 
+              ? collab.exchanges[collab.exchanges.length - 1].timestamp 
+              : collab.created
+          });
+        }
+      } catch (e) {
+        // Skip problematic files
+      }
+    }
+
+    res.json({ active: activeCollabs });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to load active collaborations', details: err.message });
+  }
+});
+
+// API: Get all collaboration threads
+app.get('/api/collabs', (req, res) => {
+  try {
+    if (!fs.existsSync(COLLABS_DIR)) {
+      return res.json({ collabs: [] });
+    }
+
+    const { status, agent } = req.query;
+    
+    const files = fs.readdirSync(COLLABS_DIR)
+      .filter(f => f.endsWith('.json') && f.startsWith('collab-'))
+      .map(f => {
+        const filePath = path.join(COLLABS_DIR, f);
+        try {
+          const content = fs.readFileSync(filePath, 'utf8');
+          const collab = JSON.parse(content);
+          return {
+            id: collab.id,
+            created: collab.created,
+            initiator: collab.initiator,
+            tagged: collab.tagged,
+            topic: collab.topic,
+            status: collab.status,
+            exchangesCount: collab.exchanges ? collab.exchanges.length : 0,
+            currentRound: collab.currentRound || 1,
+            resolution: collab.resolution
+          };
+        } catch (e) {
+          return null;
+        }
+      })
+      .filter(c => c !== null);
+
+    // Filter by status if provided
+    let filtered = files;
+    if (status) {
+      filtered = filtered.filter(c => c.status === status);
+    }
+    
+    // Filter by agent if provided (either initiator or tagged)
+    if (agent) {
+      filtered = filtered.filter(c => 
+        c.initiator === agent || c.tagged === agent
+      );
+    }
+
+    // Sort by created date, newest first
+    filtered.sort((a, b) => new Date(b.created) - new Date(a.created));
+
+    res.json({ collabs: filtered });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to load collaborations', details: err.message });
+  }
+});
+
+// API: Get single collaboration thread
+app.get('/api/collabs/:id', (req, res) => {
+  try {
+    const collabId = req.params.id;
+    // Sanitize ID to prevent directory traversal
+    if (!/^collab-[\w-]+$/.test(collabId)) {
+      return res.status(400).json({ error: 'Invalid collaboration ID format.' });
+    }
+
+    const filePath = path.join(COLLABS_DIR, `${collabId}.json`);
+    
+    if (!fs.existsSync(filePath)) {
+      return res.status(404).json({ error: 'Collaboration not found' });
+    }
+
+    const content = fs.readFileSync(filePath, 'utf8');
+    const collab = JSON.parse(content);
+    res.json(collab);
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to load collaboration', details: err.message });
+  }
+});
+
+// API: Create new collaboration thread
+app.post('/api/collabs', (req, res) => {
+  try {
+    const { initiator, tagged, topic, message } = req.body;
+    
+    if (!initiator || !tagged || !topic) {
+      return res.status(400).json({ 
+        error: 'Missing required fields: initiator, tagged, topic' 
+      });
+    }
+
+    const timestamp = Date.now();
+    const collabId = `collab-${timestamp}-${initiator}`;
+    const now = new Date().toISOString();
+
+    const newCollab = {
+      id: collabId,
+      created: now,
+      initiator,
+      tagged,
+      topic,
+      status: 'open',
+      currentRound: 1,
+      maxRounds: 2,
+      exchanges: [],
+      resolution: null
+    };
+
+    // Add initial message if provided
+    if (message) {
+      newCollab.exchanges.push({
+        from: initiator,
+        to: tagged,
+        message,
+        timestamp: now,
+        round: 1
+      });
+    }
+
+    // Ensure collabs directory exists
+    if (!fs.existsSync(COLLABS_DIR)) {
+      fs.mkdirSync(COLLABS_DIR, { recursive: true });
+    }
+
+    const filePath = path.join(COLLABS_DIR, `${collabId}.json`);
+    fs.writeFileSync(filePath, JSON.stringify(newCollab, null, 2));
+
+    res.status(201).json({ success: true, collab: newCollab });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to create collaboration', details: err.message });
+  }
+});
+
+// API: Add exchange to collaboration or update status
+app.put('/api/collabs/:id', (req, res) => {
+  try {
+    const collabId = req.params.id;
+    
+    // Sanitize ID
+    if (!/^collab-[\w-]+$/.test(collabId)) {
+      return res.status(400).json({ error: 'Invalid collaboration ID format.' });
+    }
+
+    const filePath = path.join(COLLABS_DIR, `${collabId}.json`);
+    
+    if (!fs.existsSync(filePath)) {
+      return res.status(404).json({ error: 'Collaboration not found' });
+    }
+
+    const content = fs.readFileSync(filePath, 'utf8');
+    const collab = JSON.parse(content);
+
+    const { message, from, to, status, resolution } = req.body;
+
+    // Update status if provided
+    if (status) {
+      collab.status = status;
+    }
+
+    // Update resolution if provided
+    if (resolution) {
+      collab.resolution = resolution;
+    }
+
+    // Add new exchange if provided
+    if (message && from && to) {
+      const now = new Date().toISOString();
+      
+      // Determine round: increment when initiator sends a message after tagged replied
+      let round = collab.currentRound || 1;
+      const lastExchange = collab.exchanges[collab.exchanges.length - 1];
+      
+      if (lastExchange && lastExchange.to === from && from === collab.initiator) {
+        // Initiator responding after being tagged - new round
+        round++;
+        collab.currentRound = round;
+      } else if (lastExchange && lastExchange.from === collab.initiator && from !== collab.initiator) {
+        // Tagged responding to initiator - same round
+        round = lastExchange.round;
+      } else if (collab.exchanges.length === 0 && from === collab.initiator) {
+        // First message from initiator
+        round = 1;
+      }
+
+      collab.exchanges.push({
+        from,
+        to,
+        message,
+        timestamp: now,
+        round
+      });
+
+      collab.currentRound = round;
+
+      // ESCALATION LOGIC: After 2 rounds with no resolution, auto-escalate
+      if (round > collab.maxRounds && collab.status === 'open') {
+        collab.status = 'escalated';
+        collab.resolution = 'escalated_to_rawy';
+      }
+    }
+
+    fs.writeFileSync(filePath, JSON.stringify(collab, null, 2));
+
+    res.json({ success: true, collab });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to update collaboration', details: err.message });
+  }
+});
+
 app.listen(PORT, () => {
   console.log(`CEO Dashboard running at http://localhost:${PORT}`);
   console.log(`Dashboard: http://localhost:${PORT}`);
@@ -1018,4 +1273,5 @@ app.listen(PORT, () => {
   console.log(`Strategy: http://localhost:${PORT}/api/strategy`);
   console.log(`Team Chat: http://localhost:${PORT}/api/team-chat`);
   console.log(`Meetings: http://localhost:${PORT}/api/meetings`);
+  console.log(`Collaborations: http://localhost:${PORT}/api/collabs`);
 });

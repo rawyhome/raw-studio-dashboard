@@ -2983,3 +2983,766 @@ a:focus-visible {
   outline-offset: 2px;
   border-radius: 4px;
 }
+
+/* ===========================================
+   COLLABORATIONS VIEW - Apple Glass Style
+   =========================================== */
+
+.collabs-container {
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.collabs-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: var(--spacing-lg);
+  padding: var(--spacing-md);
+  background: var(--glass-bg);
+  backdrop-filter: blur(40px);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius);
+}
+
+.collabs-stats {
+  display: flex;
+  gap: var(--spacing-lg);
+}
+
+.collabs-stat {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.collabs-stat-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.collabs-stat-dot.open { background: var(--accent-green); }
+.collabs-stat-dot.escalated { background: var(--accent-orange); }
+.collabs-stat-dot.resolved { background: var(--accent); }
+
+.collabs-stat-count {
+  font-weight: 700;
+  font-size: 18px;
+  color: var(--text-primary);
+}
+
+.collabs-stat-label {
+  color: var(--text-secondary);
+}
+
+/* Active collaborations banner */
+.collabs-active-banner {
+  background: linear-gradient(135deg, rgba(255, 159, 10, 0.1), rgba(255, 159, 10, 0.05));
+  backdrop-filter: blur(40px);
+  border: 1px solid rgba(255, 159, 10, 0.2);
+  border-radius: var(--radius);
+  padding: var(--spacing-md) var(--spacing-lg);
+  margin-bottom: var(--spacing-lg);
+}
+
+.collabs-active-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent-orange);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 12px;
+}
+
+.collabs-active-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-sm);
+}
+
+.collabs-active-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid rgba(255, 159, 10, 0.15);
+  border-radius: 20px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.collabs-active-item:hover {
+  background: rgba(0, 0, 0, 0.5);
+  border-color: rgba(255, 159, 10, 0.3);
+  transform: translateY(-1px);
+}
+
+.collabs-active-avatars {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.collabs-active-arrow {
+  color: var(--text-tertiary);
+  font-size: 12px;
+}
+
+.collabs-active-status {
+  font-size: 12px;
+  text-transform: capitalize;
+  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.collabs-active-status.open { color: var(--accent-green); }
+.collabs-active-status.escalated { color: var(--accent-orange); background: rgba(255, 159, 10, 0.15); }
+
+.collabs-escalation-badge {
+  font-size: 14px;
+}
+
+/* Collabs list */
+.collabs-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  gap: var(--spacing-md);
+}
+
+.collab-card {
+  background: var(--glass-bg);
+  backdrop-filter: blur(40px);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius);
+  padding: var(--spacing-md);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  position: relative;
+  overflow: hidden;
+}
+
+.collab-card:hover {
+  background: var(--glass-bg-hover);
+  border-color: rgba(255, 255, 255, 0.1);
+  transform: translateY(-2px);
+}
+
+.collab-card.open { border-left: 3px solid var(--accent-green); }
+.collab-card.escalated { border-left: 3px solid var(--accent-orange); }
+.collab-card.resolved { border-left: 3px solid var(--accent); opacity: 0.8; }
+
+.collab-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.collab-card-participants {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.collab-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 2px solid transparent;
+  transition: all 0.2s ease;
+}
+
+.collab-avatar.small {
+  width: 28px;
+  height: 28px;
+  font-size: 14px;
+}
+
+.collab-avatar.large {
+  width: 56px;
+  height: 56px;
+  font-size: 28px;
+}
+
+.collab-avatar.dev { border-color: var(--agent-dev); background: rgba(10, 132, 255, 0.15); }
+.collab-avatar.scout { border-color: var(--agent-scout); background: rgba(48, 209, 88, 0.15); }
+.collab-avatar.content { border-color: var(--agent-content); background: rgba(255, 214, 10, 0.15); }
+.collab-avatar.ops { border-color: var(--agent-ops); background: rgba(152, 152, 157, 0.15); }
+
+.collab-arrow {
+  color: var(--text-tertiary);
+  font-size: 14px;
+}
+
+.collab-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.collab-status-badge {
+  font-size: 12px;
+  font-weight: 500;
+  padding: 4px 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.collab-status-badge.open { background: rgba(48, 209, 88, 0.15); color: var(--accent-green); }
+.collab-status-badge.escalated { background: rgba(255, 159, 10, 0.15); color: var(--accent-orange); }
+.collab-status-badge.resolved { background: rgba(10, 132, 255, 0.15); color: var(--accent); }
+
+.collab-date {
+  font-size: 12px;
+  color: var(--text-tertiary);
+  font-family: var(--font-mono);
+}
+
+.collab-card-topic {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--text-primary);
+  margin-bottom: 12px;
+  line-height: 1.4;
+}
+
+.collab-card-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.collab-round-badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.collab-exchanges {
+  font-size: 12px;
+  color: var(--text-tertiary);
+}
+
+/* Escalation banner on card */
+.collab-escalation-banner {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 10px var(--spacing-md);
+  background: linear-gradient(90deg, rgba(255, 159, 10, 0.15), rgba(255, 159, 10, 0.05));
+  border-top: 1px solid rgba(255, 159, 10, 0.2);
+  font-size: 12px;
+  color: var(--accent-orange);
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Empty state */
+.collabs-empty {
+  text-align: center;
+  padding: var(--spacing-xl) * 2;
+  color: var(--text-tertiary);
+  background: var(--glass-bg);
+  backdrop-filter: blur(40px);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius);
+}
+
+.collabs-empty-icon {
+  font-size: 56px;
+  margin-bottom: 20px;
+  opacity: 0.4;
+}
+
+.collabs-empty h3 {
+  font-size: 20px;
+  color: var(--text-secondary);
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+
+/* ===========================================
+   COLLABORATION DETAIL VIEW
+   =========================================== */
+
+.collab-detail-container {
+  max-width: 800px;
+  margin: 0 auto;
+}
+
+.collabs-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--glass-border);
+  border-radius: 8px;
+  color: var(--text-secondary);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  margin-bottom: var(--spacing-md);
+  font-family: var(--font-system);
+}
+
+.collabs-back-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text-primary);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.collab-detail-header {
+  background: var(--glass-bg);
+  backdrop-filter: blur(40px);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius);
+  padding: var(--spacing-lg);
+  margin-bottom: var(--spacing-lg);
+}
+
+.collab-detail-participants {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-lg);
+  margin-bottom: var(--spacing-lg);
+}
+
+.collab-detail-agent {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.collab-agent-name {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-primary);
+  text-transform: capitalize;
+}
+
+.collab-agent-role {
+  font-size: 12px;
+  color: var(--text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.collab-detail-connection {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.collab-connection-line {
+  width: 60px;
+  height: 2px;
+  background: linear-gradient(90deg, var(--text-tertiary), var(--text-tertiary));
+  border-radius: 1px;
+  position: relative;
+}
+
+.collab-connection-line::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, var(--accent-green), transparent);
+  animation: connectionPulse 2s ease-in-out infinite;
+}
+
+@keyframes connectionPulse {
+  0%, 100% { opacity: 0; }
+  50% { opacity: 1; }
+}
+
+.collab-connection-status {
+  font-size: 16px;
+}
+
+.collab-detail-escalation-banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 20px;
+  background: linear-gradient(135deg, rgba(255, 159, 10, 0.15), rgba(255, 159, 10, 0.05));
+  backdrop-filter: blur(40px);
+  border: 1px solid rgba(255, 159, 10, 0.25);
+  border-radius: var(--radius);
+  margin-bottom: var(--spacing-md);
+}
+
+.escalation-icon {
+  font-size: 24px;
+}
+
+.escalation-content {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.escalation-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--accent-orange);
+}
+
+.escalation-subtitle {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.collab-detail-topic {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px 20px;
+  background: rgba(0, 0, 0, 0.2);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--glass-border);
+}
+
+.topic-label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-tertiary);
+  font-weight: 600;
+}
+
+.topic-text {
+  font-size: 16px;
+  color: var(--text-primary);
+  line-height: 1.5;
+}
+
+/* Exchanges - iMessage style bubbles */
+.collab-exchanges {
+  background: var(--glass-bg);
+  backdrop-filter: blur(40px);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius);
+  padding: var(--spacing-lg);
+  margin-bottom: var(--spacing-lg);
+  max-height: 600px;
+  overflow-y: auto;
+}
+
+.collab-no-exchanges {
+  text-align: center;
+  padding: var(--spacing-xl);
+  color: var(--text-tertiary);
+  font-size: 15px;
+}
+
+.collab-round-divider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: var(--spacing-md) 0;
+  position: relative;
+}
+
+.collab-round-divider::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--glass-border);
+}
+
+.round-badge {
+  position: relative;
+  z-index: 1;
+  padding: 4px 14px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--glass-border);
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.collab-exchange {
+  display: flex;
+  margin-bottom: var(--spacing-md);
+}
+
+.collab-exchange.left {
+  justify-content: flex-start;
+}
+
+.collab-exchange.right {
+  justify-content: flex-end;
+}
+
+.collab-bubble {
+  max-width: 75%;
+  padding: 14px 18px;
+  border-radius: 20px;
+  position: relative;
+}
+
+.collab-bubble.left {
+  background: rgba(255, 255, 255, 0.1);
+  border-bottom-left-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.collab-bubble.right {
+  background: var(--accent);
+  border-bottom-right-radius: 6px;
+  color: white;
+}
+
+.collab-bubble.dev.right { background: var(--agent-dev); }
+.collab-bubble.scout.right { background: var(--agent-scout); }
+.collab-bubble.content.right { background: var(--agent-content); color: #000; }
+.collab-bubble.ops.right { background: var(--text-secondary); }
+
+.collab-bubble-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 6px;
+  font-size: 12px;
+}
+
+.collab-bubble.left .collab-bubble-header {
+  color: var(--text-secondary);
+}
+
+.collab-bubble.right .collab-bubble-header {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.collab-bubble.right.content .collab-bubble-header {
+  color: rgba(0, 0, 0, 0.6);
+}
+
+.collab-bubble-agent {
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.collab-bubble-time {
+  font-size: 11px;
+  font-family: var(--font-mono);
+  opacity: 0.8;
+}
+
+.collab-bubble-message {
+  font-size: 15px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+}
+
+.collab-bubble.right .collab-bubble-message {
+  color: white;
+}
+
+.collab-bubble.right.content .collab-bubble-message {
+  color: #000;
+}
+
+/* Detail actions */
+.collab-detail-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--spacing-sm);
+}
+
+/* ===========================================
+   VIRTUAL OFFICE - COLLAB ENHANCEMENTS
+   =========================================== */
+
+/* Animated dotted line between desks during collaboration */
+.collab-connection-line {
+  position: absolute;
+  height: 2px;
+  background-image: linear-gradient(90deg, var(--accent-green) 50%, transparent 50%);
+  background-size: 10px 2px;
+  animation: dottedLineFlow 1s linear infinite;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.collab-connection-line.open {
+  background-image: linear-gradient(90deg, var(--accent-green) 50%, transparent 50%);
+}
+
+.collab-connection-line.escalated {
+  background-image: linear-gradient(90deg, var(--accent-orange) 50%, transparent 50%);
+  animation: dottedLineFlow 0.5s linear infinite;
+}
+
+@keyframes dottedLineFlow {
+  0% { background-position: 0 0; }
+  100% { background-position: 20px 0; }
+}
+
+/* Agent desk with active collab */
+.agent-desk.has-active-collab {
+  box-shadow: 0 0 0 2px rgba(48, 209, 88, 0.3);
+}
+
+.agent-desk.is-pinged {
+  animation: pingPulse 2s ease-in-out infinite;
+}
+
+@keyframes pingPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(10, 132, 255, 0.4); }
+  50% { box-shadow: 0 0 0 8px rgba(10, 132, 255, 0); }
+}
+
+/* ===========================================
+   COLLAB MODAL
+   =========================================== */
+
+#new-collab-modal .modal-content {
+  max-width: 500px;
+}
+
+#new-collab-modal .form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--spacing-md);
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .collabs-header {
+    flex-direction: column;
+    gap: var(--spacing-md);
+    align-items: stretch;
+  }
+  
+  .collabs-stats {
+    justify-content: center;
+  }
+  
+  .collabs-list {
+    grid-template-columns: 1fr;
+  }
+  
+  .collab-detail-participants {
+    flex-direction: column;
+    gap: var(--spacing-md);
+  }
+  
+  .collab-detail-connection {
+    transform: rotate(90deg);
+  }
+  
+  .collab-bubble {
+    max-width: 85%;
+  }
+  
+  #new-collab-modal .form-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ===========================================
+   VIRTUAL OFFICE - DESK BADGES & PINGS
+   =========================================== */
+
+.desk-collab-badge {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  padding: 4px 10px;
+  background: var(--accent-green);
+  color: white;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 12px;
+  border: 2px solid var(--bg-primary);
+  animation: badgePop 0.3s ease;
+}
+
+@keyframes badgePop {
+  0% { transform: scale(0); }
+  80% { transform: scale(1.1); }
+  100% { transform: scale(1); }
+}
+
+.rawy-escalation-badge {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  padding: 4px 10px;
+  background: var(--accent-orange);
+  color: white;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 12px;
+  border: 2px solid var(--bg-primary);
+  animation: badgePulse 2s ease-in-out infinite;
+}
+
+@keyframes badgePulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.1); }
+}
+
+.rawy-desk.has-escalations {
+  box-shadow: 0 0 0 2px rgba(255, 159, 10, 0.4);
+  animation: escalationGlow 2s ease-in-out infinite;
+}
+
+@keyframes escalationGlow {
+  0%, 100% { box-shadow: 0 0 0 2px rgba(255, 159, 10, 0.4); }
+  50% { box-shadow: 0 0 20px 4px rgba(255, 159, 10, 0.2); }
+}
+
+.office-stat.collab-stat .office-stat-value {
+  color: var(--accent-green);
+}
+
+/* Active collaboration animation for desks */
+.agent-desk.has-active-collab::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 18px;
+  border: 2px dashed rgba(48, 209, 88, 0.4);
+  animation: collabRing 3s linear infinite;
+}
+
+@keyframes collabRing {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}

@@ -21,7 +21,9 @@ const previousState = {
   meetings: null,
   meetingTranscript: null,
   agentStatus: null,
-  activity: null
+  activity: null,
+  collabs: null,
+  collabDetail: null
 };
 
 // Cache for office animations - track which agents we've animated
@@ -156,6 +158,7 @@ async function loadView(view, force = false) {
     dashboard: 'Dashboard',
     tasks: 'Task Board',
     office: 'Office',
+    collabs: 'Collaborations',
     meetings: 'Meetings',
     analytics: 'Analytics'
   };
@@ -179,6 +182,9 @@ async function loadView(view, force = false) {
         break;
       case 'office':
         await renderOffice(content);
+        break;
+      case 'collabs':
+        await renderCollabs(content);
         break;
       case 'meetings':
         await renderMeetings(content);
@@ -458,14 +464,17 @@ function toggleTaskExpand(taskId) {
 
 async function renderOffice(container) {
   try {
-    // Fetch agent status and recent activity
-    const [statusRes, activityRes] = await Promise.all([
+    // Fetch agent status, recent activity, AND active collaborations
+    const [statusRes, activityRes, collabsRes] = await Promise.all([
       fetch(`${API_BASE}/api/agent-status?_t=${Date.now()}`),
-      fetch(`${API_BASE}/api/activity?limit=20&_t=${Date.now()}`)
+      fetch(`${API_BASE}/api/activity?limit=20&_t=${Date.now()}`),
+      fetch(`${API_BASE}/api/collabs/active?_t=${Date.now()}`)
     ]);
     
     const agentStatuses = await statusRes.json();
     const activities = await activityRes.json();
+    const activeCollabsData = await collabsRes.json();
+    const activeCollabs = activeCollabsData.active || [];
     
     // Build office scene
     let html = '<div class="virtual-office-container">';
@@ -473,7 +482,7 @@ async function renderOffice(container) {
     // Office scene with SVG connections
     html += '<div class="office-scene" id="office-scene">';
     
-    // SVG connection lines
+    // SVG connection lines (base lines)
     html += `
       <svg class="office-connections" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid slice">
         <path class="connection-line" id="line-scout" d="M 500 300 Q 350 200 160 130" />
@@ -482,6 +491,37 @@ async function renderOffice(container) {
         <path class="connection-line" id="line-ops" d="M 500 300 Q 650 400 840 470" />
       </svg>
     `;
+    
+    // Active collaboration lines overlay
+    const agentPositions = {
+      scout: { x: 160, y: 130 },
+      content: { x: 840, y: 130 },
+      dev: { x: 160, y: 470 },
+      ops: { x: 840, y: 470 }
+    };
+    
+    // Track which agents have active collabs
+    const agentsInCollab = new Set();
+    
+    // Add collaboration connection lines
+    for (const collab of activeCollabs) {
+      const start = agentPositions[collab.initiator];
+      const end = agentPositions[collab.tagged];
+      
+      if (start && end) {
+        agentsInCollab.add(collab.initiator);
+        agentsInCollab.add(collab.tagged);
+        
+        const lineClass = collab.status === 'escalated' ? 'escalated' : 'open';
+        
+        html += `
+          <div class="collab-connection-line ${lineClass}"
+               style="left: ${start.x}px; top: ${start.y}px; 
+                      width: ${Math.sqrt(Math.pow(end.x - start.x, 2) + Math.pow(end.y - start.y, 2))}px;
+                      transform: rotate(${Math.atan2(end.y - start.y, end.x - start.x) * 180 / Math.PI}deg);"></div>
+        `;
+      }
+    }
     
     // Agent desks
     const agents = ['scout', 'content', 'dev', 'ops'];
@@ -493,14 +533,23 @@ async function renderOffice(container) {
       const taskText = status.task || (isWorking ? 'Processing...' : 'No active task');
       const displayTask = taskText.length > 40 ? taskText.substring(0, 40) + '...' : taskText;
       
+      // Check if agent has active collab
+      const hasCollab = agentsInCollab.has(agent);
+      const isPinged = activeCollabs.some(c => c.tagged === agent && c.status === 'open');
+      
       // Count completed tasks for this agent today
       const completedToday = activities.filter(a => 
         a.agent === agent && 
         a.description?.toLowerCase().includes('completed')
       ).length;
       
+      // Count open collabs for this agent
+      const openCollabs = activeCollabs.filter(c => 
+        c.initiator === agent || c.tagged === agent
+      ).length;
+      
       html += `
-        <div class="agent-desk ${isWorking ? 'working' : ''}" 
+        <div class="agent-desk ${isWorking ? 'working' : ''} ${hasCollab ? 'has-active-collab' : ''} ${isPinged ? 'is-pinged' : ''}" 
              data-agent="${agent}" 
              onclick="openAgentPanel('${agent}')">
           <div class="desk-avatar">${agentEmojis[agent]}</div>
@@ -510,6 +559,7 @@ async function renderOffice(container) {
             <span>${status.status}</span>
           </div>
           <div class="desk-task">${escapeHtml(displayTask)}</div>
+          ${hasCollab ? `<div class="desk-collab-badge">💬 ${openCollabs}</div>` : ''}
           <div class="typing-indicator">
             <span class="typing-dot" style="color: var(--agent-${agent})"></span>
             <span class="typing-dot" style="color: var(--agent-${agent})"></span>
@@ -526,11 +576,14 @@ async function renderOffice(container) {
     
     // Rawy's desk (center)
     const rawyStatus = getRawyStatus(agentStatuses);
+    const escalatedCount = activeCollabs.filter(c => c.status === 'escalated').length;
+    
     html += `
-      <div class="rawy-desk" onclick="openRawyPanel()">
+      <div class="rawy-desk ${escalatedCount > 0 ? 'has-escalations' : ''}" onclick="openRawyPanel()">
         <div class="desk-avatar">⚙️</div>
         <div class="desk-name">Rawy</div>
         <div class="rawy-status">${rawyStatus}</div>
+        ${escalatedCount > 0 ? `<div class="rawy-escalation-badge">⬆️ ${escalatedCount}</div>` : ''}
       </div>
     `;
     
@@ -555,6 +608,10 @@ async function renderOffice(container) {
         <div class="office-stat">
           <div class="office-stat-value">${activities.length}</div>
           <div class="office-stat-label">Recent Activities</div>
+        </div>
+        <div class="office-stat collab-stat">
+          <div class="office-stat-value">${activeCollabs.length}</div>
+          <div class="office-stat-label">Active Collabs</div>
         </div>
       </div>
     `;
@@ -865,6 +922,474 @@ function closeSidePanel() {
   if (panel) {
     panel.classList.remove('active');
     setTimeout(() => panel.remove(), 300);
+  }
+}
+
+// ========== COLLABORATIONS VIEW ==========
+
+let currentCollabId = null;
+
+async function renderCollabs(container) {
+  // If we have a selected collab, show detail view
+  if (currentCollabId) {
+    return renderCollabDetail(container, currentCollabId);
+  }
+  
+  try {
+    const [collabsRes, activeRes] = await Promise.all([
+      fetch(`${API_BASE}/api/collabs?_t=${Date.now()}`),
+      fetch(`${API_BASE}/api/collabs/active?_t=${Date.now()}`)
+    ]);
+    
+    const data = await collabsRes.json();
+    const activeData = await activeRes.json();
+    
+    const collabs = data.collabs || [];
+    const activeCollabs = activeData.active || [];
+    
+    // Calculate stats
+    const openCount = collabs.filter(c => c.status === 'open').length;
+    const escalatedCount = collabs.filter(c => c.status === 'escalated').length;
+    const resolvedCount = collabs.filter(c => c.status === 'resolved').length;
+    
+    let html = '<div class="collabs-container">';
+    
+    // Collabs header with stats
+    html += `
+      <div class="collabs-header">
+        <div class="collabs-stats">
+          <div class="collabs-stat open">
+            <span class="collabs-stat-dot open"></span>
+            <span class="collabs-stat-count">${openCount}</span>
+            <span class="collabs-stat-label">Open</span>
+          </div>
+          <div class="collabs-stat escalated">
+            <span class="collabs-stat-dot escalated"></span>
+            <span class="collabs-stat-count">${escalatedCount}</span>
+            <span class="collabs-stat-label">Escalated</span>
+          </div>
+          <div class="collabs-stat resolved">
+            <span class="collabs-stat-dot resolved"></span>
+            <span class="collabs-stat-count">${resolvedCount}</span>
+            <span class="collabs-stat-label">Resolved</span>
+          </div>
+        </div>
+        <button class="btn btn-primary" onclick="showNewCollabModal()">+ New Collab</button>
+      </div>
+    `;
+    
+    // Active collaborations banner
+    if (activeCollabs.length > 0) {
+      html += `
+        <div class="collabs-active-banner">
+          <div class="collabs-active-title">🔥 Active Now</div>
+          <div class="collabs-active-list">
+            ${activeCollabs.map(c => `
+              <div class="collabs-active-item" onclick="openCollabDetail('${c.id}')">
+                <span class="collabs-active-avatars">
+                  <span class="collab-avatar small ${c.initiator}">${getAgentEmoji(c.initiator)}</span>
+                  <span class="collabs-active-arrow">→</span>
+                  <span class="collab-avatar small ${c.tagged}">${getAgentEmoji(c.tagged)}</span>
+                </span>
+                <span class="collabs-active-status ${c.status}">${c.status}</span>
+                ${c.status === 'escalated' ? '<span class="collabs-escalation-badge">⬆️</span>' : ''}
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+    
+    // Collabs list
+    if (collabs.length === 0) {
+      html += `
+        <div class="collabs-empty">
+          <div class="collabs-empty-icon">💬</div>
+          <h3>No collaborations yet</h3>
+          <p>When agents ping each other for help, threads appear here</p>
+        </div>
+      `;
+    } else {
+      html += '<div class="collabs-list">';
+      
+      for (const collab of collabs) {
+        const statusClass = collab.status;
+        const statusEmoji = collab.status === 'open' ? '🟢' : collab.status === 'escalated' ? '🟠' : '🔵';
+        const lastActivity = new Date(collab.created).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+        
+        html += `
+          <div class="collab-card ${statusClass}" onclick="openCollabDetail('${collab.id}')">
+            <div class="collab-card-header">
+              <div class="collab-card-participants">
+                <span class="collab-avatar ${collab.initiator}">${getAgentEmoji(collab.initiator)}</span>
+                <span class="collab-arrow">→</span>
+                <span class="collab-avatar ${collab.tagged}">${getAgentEmoji(collab.tagged)}</span>
+              </div>
+              <div class="collab-card-meta">
+                <span class="collab-status-badge ${statusClass}">${statusEmoji} ${collab.status}</span>
+                <span class="collab-date">${lastActivity}</span>
+              </div>
+            </div>
+            <div class="collab-card-topic">${escapeHtml(collab.topic)}</div>
+            <div class="collab-card-footer">
+              <span class="collab-round-badge">Round ${collab.currentRound}/2</span>
+              <span class="collab-exchanges">${collab.exchangesCount} exchanges</span>
+            </div>
+            ${collab.status === 'escalated' ? `
+              <div class="collab-escalation-banner">
+                <span>⬆️ Escalated to Rawy</span>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }
+      
+      html += '</div>';
+    }
+    
+    html += '</div>';
+    
+    incrementalUpdate(container, html, 'collabs');
+  } catch (err) {
+    if (previousState.collabs === null) {
+      container.innerHTML = `<div class="error-state">Error loading collaborations: ${err.message}</div>`;
+    }
+  }
+}
+
+function openCollabDetail(collabId) {
+  currentCollabId = collabId;
+  previousState.collabDetail = null;
+  const content = document.getElementById('content');
+  renderCollabDetail(content, collabId);
+}
+
+function closeCollabDetail() {
+  currentCollabId = null;
+  previousState.collabDetail = null;
+  const content = document.getElementById('content');
+  renderCollabs(content);
+}
+
+async function renderCollabDetail(container, collabId) {
+  try {
+    const response = await fetch(`${API_BASE}/api/collabs/${collabId}?_t=${Date.now()}`);
+    
+    if (!response.ok) {
+      throw new Error('Collaboration not found');
+    }
+    
+    const collab = await response.json();
+    
+    const statusEmoji = collab.status === 'open' ? '🟢' : collab.status === 'escalated' ? '🟠' : '🔵';
+    
+    let html = '<div class="collab-detail-container">';
+    
+    // Back button
+    html += `<button class="collabs-back-btn" onclick="closeCollabDetail()">← Back to collaborations</button>`;
+    
+    // Header
+    html += `
+      <div class="collab-detail-header">
+        <div class="collab-detail-participants">
+          <div class="collab-detail-agent">
+            <span class="collab-avatar large ${collab.initiator}">${getAgentEmoji(collab.initiator)}</span>
+            <span class="collab-agent-name">${collab.initiator}</span>
+            <span class="collab-agent-role">Initiator</span>
+          </div>
+          <div class="collab-detail-connection">
+            <div class="collab-connection-line"></div>
+            <span class="collab-connection-status ${collab.status}">${statusEmoji}</span>
+          </div>
+          <div class="collab-detail-agent">
+            <span class="collab-avatar large ${collab.tagged}">${getAgentEmoji(collab.tagged)}</span>
+            <span class="collab-agent-name">${collab.tagged}</span>
+            <span class="collab-agent-role">Tagged</span>
+          </div>
+        </div>
+        
+        ${collab.status === 'escalated' ? `
+          <div class="collab-detail-escalation-banner">
+            <span class="escalation-icon">⬆️</span>
+            <div class="escalation-content">
+              <span class="escalation-title">Escalated to Rawy</span>
+              <span class="escalation-subtitle">Unresolved after 2 rounds of collaboration</span>
+            </div>
+          </div>
+        ` : ''}
+        
+        <div class="collab-detail-topic">
+          <span class="topic-label">Topic</span>
+          <span class="topic-text">${escapeHtml(collab.topic)}</span>
+        </div>
+      </div>
+    `;
+    
+    // Exchanges (iMessage-style bubbles)
+    html += '<div class="collab-exchanges">';
+    
+    if (!collab.exchanges || collab.exchanges.length === 0) {
+      html += '<div class="collab-no-exchanges">No exchanges yet</div>';
+    } else {
+      let currentRound = 0;
+      
+      for (const exchange of collab.exchanges) {
+        const isInitiator = exchange.from === collab.initiator;
+        const bubbleClass = isInitiator ? 'left' : 'right';
+        const agentClass = exchange.from;
+        const time = formatTime(exchange.timestamp);
+        
+        // Show round divider when round changes
+        if (exchange.round !== currentRound) {
+          currentRound = exchange.round;
+          html += `
+            <div class="collab-round-divider">
+              <span class="round-badge">Round ${currentRound}/2</span>
+            </div>
+          `;
+        }
+        
+        html += `
+          <div class="collab-exchange ${bubbleClass}">
+            <div class="collab-bubble ${bubbleClass} ${agentClass}">
+              <div class="collab-bubble-header">
+                <span class="collab-bubble-agent">${getAgentEmoji(exchange.from)} ${exchange.from}</span>
+                <span class="collab-bubble-time">${time}</span>
+              </div>
+              <div class="collab-bubble-message">${escapeHtml(exchange.message)}</div>
+            </div>
+          </div>
+        `;
+      }
+    }
+    
+    html += '</div>';
+    
+    // Action buttons
+    if (collab.status === 'open' || collab.status === 'escalated') {
+      html += `
+        <div class="collab-detail-actions">
+          ${collab.status === 'escalated' ? `
+            <button class="btn" onclick="updateCollabStatus('${collab.id}', 'resolved')">✓ Mark Resolved</button>
+          ` : `
+            <button class="btn" onclick="updateCollabStatus('${collab.id}', 'resolved')">✓ Resolve</button>
+            <button class="btn" onclick="updateCollabStatus('${collab.id}', 'escalated')">⬆️ Escalate</button>
+          `}
+        </div>
+      `;
+    }
+    
+    html += '</div>';
+    
+    incrementalUpdate(container, html, 'collabDetail');
+  } catch (err) {
+    container.innerHTML = `
+      <div class="error-state">
+        Error loading collaboration: ${err.message}
+        <br><br>
+        <button class="btn" onclick="closeCollabDetail()">← Back to collaborations</button>
+      </div>
+    `;
+  }
+}
+
+async function updateCollabStatus(collabId, status) {
+  try {
+    const resolution = status === 'resolved' ? 'resolved_by_user' : 'escalated_to_rawy';
+    
+    const response = await fetch(`${API_BASE}/api/collabs/${collabId}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status, resolution })
+    });
+    
+    if (response.ok) {
+      previousState.collabDetail = null;
+      previousState.collabs = null;
+      const content = document.getElementById('content');
+      renderCollabDetail(content, collabId);
+    } else {
+      const error = await response.json();
+      alert(`Error: ${error.error}`);
+    }
+  } catch (err) {
+    alert(`Error updating collaboration: ${err.message}`);
+  }
+}
+
+function showNewCollabModal() {
+  const existingModal = document.getElementById('new-collab-modal');
+  if (existingModal) existingModal.remove();
+  
+  const modal = document.createElement('div');
+  modal.id = 'new-collab-modal';
+  modal.className = 'modal-overlay';
+  modal.innerHTML = `
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>Start New Collaboration</h3>
+        <button class="modal-close" onclick="closeNewCollabModal()">×</button>
+      </div>
+      <form id="new-collab-form" onsubmit="submitNewCollab(event)">
+        <div class="form-row">
+          <div class="form-group">
+            <label>Initiator *</label>
+            <select name="initiator" required>
+              <option value="">Select initiator...</option>
+              <option value="dev">💻 Dev</option>
+              <option value="scout">🔍 Scout</option>
+              <option value="content">✍️ Content</option>
+              <option value="ops">🔧 Ops</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Tagged Agent *</label>
+            <select name="tagged" required>
+              <option value="">Select agent...</option>
+              <option value="dev">💻 Dev</option>
+              <option value="scout">🔍 Scout</option>
+              <option value="content">✍️ Content</option>
+              <option value="ops">🔧 Ops</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Topic *</label>
+          <input type="text" name="topic" required placeholder="What do you need help with?">
+        </div>
+        <div class="form-group">
+          <label>Initial Message</label>
+          <textarea name="message" rows="3" placeholder="Describe what you need help with..."></textarea>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn" onclick="closeNewCollabModal()">Cancel</button>
+          <button type="submit" class="btn btn-primary">Start Collaboration</button>
+        </div>
+      </form>
+    </div>
+  `;
+  
+  document.body.appendChild(modal);
+}
+
+function closeNewCollabModal() {
+  const modal = document.getElementById('new-collab-modal');
+  if (modal) modal.remove();
+}
+
+async function submitNewCollab(event) {
+  event.preventDefault();
+  
+  const form = event.target;
+  const formData = new FormData(form);
+  
+  const collabData = {
+    initiator: formData.get('initiator'),
+    tagged: formData.get('tagged'),
+    topic: formData.get('topic'),
+    message: formData.get('message')
+  };
+  
+  try {
+    const response = await fetch(`${API_BASE}/api/collabs`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(collabData)
+    });
+    
+    if (response.ok) {
+      const result = await response.json();
+      closeNewCollabModal();
+      previousState.collabs = null;
+      // Open the new collab detail
+      openCollabDetail(result.collab.id);
+    } else {
+      const error = await response.json();
+      alert(`Error: ${error.error}`);
+    }
+  } catch (err) {
+    alert(`Error creating collaboration: ${err.message}`);
+  }
+}
+
+// =========================================
+// VIRTUAL OFFICE ENHANCEMENTS FOR COLLABS
+// =========================================
+
+// Store active collabs for office view
+let officeActiveCollabs = [];
+
+// Enhanced renderOffice that fetches and displays active collabs
+async function renderOfficeWithCollabs(container) {
+  // First render the base office
+  await renderOfficeBase(container);
+  
+  // Then fetch and overlay active collabs
+  try {
+    const response = await fetch(`${API_BASE}/api/collabs/active?_t=${Date.now()}`);
+    const data = await response.json();
+    officeActiveCollabs = data.active || [];
+    
+    // Add collaboration overlays to the office scene
+    updateOfficeCollabVisuals();
+  } catch (err) {
+    console.error('Failed to load active collabs for office:', err);
+  }
+}
+
+function updateOfficeCollabVisuals() {
+  const scene = document.getElementById('office-scene');
+  if (!scene) return;
+  
+  // Remove existing collab lines
+  document.querySelectorAll('.collab-connection-line').forEach(el => el.remove());
+  document.querySelectorAll('.agent-desk').forEach(el => {
+    el.classList.remove('has-active-collab', 'is-pinged');
+  });
+  
+  for (const collab of officeActiveCollabs) {
+    const initiatorDesk = scene.querySelector(`.agent-desk[data-agent="${collab.initiator}"]`);
+    const taggedDesk = scene.querySelector(`.agent-desk[data-agent="${collab.tagged}"]`);
+    
+    if (initiatorDesk && taggedDesk) {
+      // Mark desks as having active collab
+      initiatorDesk.classList.add('has-active-collab');
+      taggedDesk.classList.add('has-active-collab', 'is-pinged');
+      
+      // Add animated dotted line between desks
+      const line = document.createElement('div');
+      line.className = `collab-connection-line ${collab.status}`;
+      
+      // Calculate positions (simplified - in real implementation would use getBoundingClientRect)
+      const positions = {
+        scout: { x: 160, y: 130 },
+        content: { x: 840, y: 130 },
+        dev: { x: 160, y: 470 },
+        ops: { x: 840, y: 470 }
+      };
+      
+      const start = positions[collab.initiator];
+      const end = positions[collab.tagged];
+      
+      if (start && end) {
+        const length = Math.sqrt(Math.pow(end.x - start.x, 2) + Math.pow(end.y - start.y, 2));
+        const angle = Math.atan2(end.y - start.y, end.x - start.x) * 180 / Math.PI;
+        
+        line.style.cssText = `
+          position: absolute;
+          left: ${start.x}px;
+          top: ${start.y}px;
+          width: ${length}px;
+          height: 2px;
+          transform: rotate(${angle}deg);
+          transform-origin: left center;
+          pointer-events: none;
+          z-index: 5;
+        `;
+        
+        scene.appendChild(line);
+      }
+    }
   }
 }
 
