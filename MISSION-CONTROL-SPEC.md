@@ -5,15 +5,17 @@ Complete redesign of the CEO Dashboard. Kill all tabs. Single-page Mission Contr
 
 ## Design Language: Claude Style
 
-### Colors
-- **Background:** `#1a1a2e` (deep navy-charcoal, Claude's dark mode vibe)
-- **Surface/Cards:** `#2a2a3e` (slightly lighter, no blur/glass effects)
-- **Surface hover:** `#3a3a4e`
-- **Primary accent:** `#d4a574` (Claude's warm sand/amber — used for CTAs, highlights)
-- **Secondary accent:** `#8b7355` (muted version for borders, secondary elements)
+### Colors (from Claude.ai actual dark mode)
+- **Background:** `#2b2b26` (warm dark olive/charcoal — NOT cold navy)
+- **Surface/Cards:** `#363630` (slightly lighter warm tone)
+- **Surface hover:** `#40403a`
+- **Sidebar bg:** `#252521` (slightly darker than main bg)
+- **Primary accent:** `#5b9bf0` (Claude's blue — progress bars, links, CTAs)
+- **Secondary accent:** `#4a8ae0` (slightly darker blue for hover)
 - **Text primary:** `#e8e6e3` (warm white, not pure white)
 - **Text secondary:** `#9a9a9a` (muted gray)
 - **Text muted:** `#6a6a6a`
+- **Links:** `#7ab5e6` (muted teal-blue)
 - **Success:** `#4ade80` (green)
 - **Warning/Escalation:** `#f59e0b` (amber)
 - **Error:** `#ef4444`

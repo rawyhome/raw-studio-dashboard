@@ -1,34 +1,40 @@
-/* Raw Studio Mission Control — Claude Style Design */
+/* Raw Studio Mission Control — Claude.ai Warm Dark Palette */
 
 :root {
-  /* Claude Dark Mode Color Palette */
-  --bg-primary: #1a1a2e;
-  --bg-secondary: #2a2a3e;
-  --bg-tertiary: #3a3a4e;
-  --bg-hover: #4a4a5e;
+  /* Claude.ai Warm Dark Color Palette */
+  --bg-primary: #2b2b26;
+  --bg-secondary: #363630;
+  --bg-tertiary: #40403a;
+  --bg-hover: #4a4a44;
+  --bg-sidebar: #252521;
+  --bg-selected: #3a3a34;
   
-  --accent-primary: #d4a574;
-  --accent-secondary: #8b7355;
-  --accent-hover: #c49464;
+  --accent-primary: #5b9bf0;
+  --accent-hover: #4a8ae0;
+  --accent-secondary: #7ab5e6;
   
   --text-primary: #e8e6e3;
   --text-secondary: #9a9a9a;
   --text-muted: #6a6a6a;
+  --text-link: #7ab5e6;
+  
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-divider: rgba(255, 255, 255, 0.06);
   
   --success: #4ade80;
   --warning: #f59e0b;
   --error: #ef4444;
   
-  /* Agent Colors */
-  --agent-dev: #d4a574;
+  /* Agent Colors — updated for warm palette */
+  --agent-dev: #5b9bf0;
   --agent-scout: #4ade80;
   --agent-content: #f59e0b;
   --agent-ops: #9a9a9a;
-  --agent-rawy: #a78bfa;
+  --agent-rawy: #5b9bf0;
   
   /* Status Colors */
   --status-active: #4ade80;
-  --status-idle: #0ea5e9;
+  --status-idle: #5b9bf0;
   --status-collab: #f59e0b;
   --status-offline: #6a6a6a;
   
@@ -85,7 +91,7 @@ body {
 .top-bar {
   height: var(--top-bar-height);
   background: var(--bg-primary);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid var(--border-divider);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -188,7 +194,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid var(--border-divider);
   flex-shrink: 0;
 }
 
@@ -218,7 +224,7 @@ body {
   width: 28px;
   height: 28px;
   border-radius: var(--radius-sm);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--border-subtle);
   background: transparent;
   color: var(--text-muted);
   font-size: 14px;
@@ -234,7 +240,7 @@ body {
 .panel-collapse-btn:hover {
   background: var(--bg-tertiary);
   color: var(--text-primary);
-  border-color: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.15);
 }
 
 /* Read All Button */
@@ -252,13 +258,14 @@ body {
 
 .btn-read-all:hover {
   color: var(--accent-primary);
-  background: rgba(212, 165, 116, 0.1);
+  background: rgba(91, 155, 240, 0.1);
 }
 
 /* Left Panel: Agents */
 .panel-agents {
   width: var(--panel-agents-width);
-  border-right: 1px solid rgba(255, 255, 255, 0.06);
+  border-right: 1px solid var(--border-divider);
+  background: var(--bg-sidebar);
 }
 
 /* Center Panel: Timeline */
@@ -291,7 +298,7 @@ body {
 
 .filter-btn.active {
   background: var(--accent-primary);
-  color: #1a1a2e;
+  color: #1a1a1a;
 }
 
 .timeline-content {
@@ -303,7 +310,8 @@ body {
 /* Right Panel: Inbox */
 .panel-inbox {
   width: var(--panel-inbox-width);
-  border-left: 1px solid rgba(255, 255, 255, 0.06);
+  border-left: 1px solid var(--border-divider);
+  background: var(--bg-sidebar);
 }
 
 .inbox-badge {
@@ -323,12 +331,12 @@ body {
 }
 
 /* ===========================================
-   CARDS — Solid, No Blur/Glass
+   CARDS — Solid, No Blur/Glass/Shadows
    =========================================== */
 
 .card {
   background: var(--bg-secondary);
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border-subtle);
   border-radius: var(--radius);
   padding: var(--spacing-lg);
   cursor: pointer;
@@ -337,7 +345,7 @@ body {
 
 .card:hover {
   background: var(--bg-tertiary);
-  border-color: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.12);
 }
 
 .card-header {
@@ -391,17 +399,17 @@ body {
 }
 
 .card-badge.open {
-  background: rgba(74, 222, 128, 0.15);
+  background: rgba(74, 222, 128, 0.12);
   color: var(--success);
 }
 
 .card-badge.escalated {
-  background: rgba(245, 158, 11, 0.15);
+  background: rgba(245, 158, 11, 0.12);
   color: var(--warning);
 }
 
 .card-badge.resolved {
-  background: rgba(154, 154, 154, 0.15);
+  background: rgba(154, 154, 154, 0.12);
   color: var(--text-secondary);
 }
 
@@ -418,7 +426,7 @@ body {
   border-radius: var(--radius);
   margin-bottom: var(--spacing-sm);
   background: var(--bg-secondary);
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border-subtle);
   cursor: pointer;
   transition: all 0.15s ease;
   position: relative;
@@ -426,12 +434,12 @@ body {
 
 .agent-card:hover {
   background: var(--bg-tertiary);
-  border-color: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.12);
 }
 
 .agent-card.active {
   border-color: var(--accent-primary);
-  background: var(--bg-tertiary);
+  background: var(--bg-selected);
 }
 
 .agent-card.expanded {
@@ -446,7 +454,7 @@ body {
 }
 
 .agent-card.expanded .agent-card-main {
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid var(--border-divider);
   padding-bottom: var(--spacing-md);
   margin-bottom: var(--spacing-md);
 }
@@ -454,7 +462,7 @@ body {
 .agent-detail-inline {
   width: 100%;
   padding-top: var(--spacing-md);
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  border-top: 1px solid var(--border-divider);
 }
 
 .agent-detail-section {
@@ -510,22 +518,22 @@ body {
 }
 
 .agent-detail-item-status.done {
-  background: rgba(74, 222, 128, 0.15);
+  background: rgba(74, 222, 128, 0.12);
   color: var(--success);
 }
 
 .agent-detail-item-status.in-progress {
-  background: rgba(245, 158, 11, 0.15);
+  background: rgba(245, 158, 11, 0.12);
   color: var(--warning);
 }
 
 .agent-detail-item-status.queued {
-  background: rgba(14, 165, 233, 0.15);
-  color: #0ea5e9;
+  background: rgba(91, 155, 240, 0.12);
+  color: var(--accent-primary);
 }
 
 .agent-detail-item-status.needs-approval {
-  background: rgba(239, 68, 68, 0.15);
+  background: rgba(239, 68, 68, 0.12);
   color: var(--error);
 }
 
@@ -548,27 +556,26 @@ body {
   flex-shrink: 0;
 }
 
-.agent-avatar.dev { background: rgba(212, 165, 116, 0.2); }
-.agent-avatar.scout { background: rgba(74, 222, 128, 0.2); }
-.agent-avatar.content { background: rgba(245, 158, 11, 0.2); }
-.agent-avatar.ops { background: rgba(154, 154, 154, 0.2); }
-.agent-avatar.rawy { background: rgba(167, 139, 250, 0.3); border: 2px solid rgba(167, 139, 250, 0.5); }
+.agent-avatar.dev { background: rgba(91, 155, 240, 0.15); }
+.agent-avatar.scout { background: rgba(74, 222, 128, 0.15); }
+.agent-avatar.content { background: rgba(245, 158, 11, 0.15); }
+.agent-avatar.ops { background: rgba(154, 154, 154, 0.15); }
+.agent-avatar.rawy { background: rgba(91, 155, 240, 0.2); border: 2px solid var(--accent-primary); }
 
-/* Manager Card */
+/* Manager Card — No gradient, consistent background, blue border */
 .agent-card.manager {
-  background: linear-gradient(135deg, rgba(167, 139, 250, 0.15) 0%, var(--bg-secondary) 100%);
-  border-color: rgba(167, 139, 250, 0.3);
-  border-left: 3px solid rgba(167, 139, 250, 0.6);
+  background: var(--bg-secondary);
+  border-color: var(--accent-primary);
 }
 
 .agent-card.manager:hover {
-  background: linear-gradient(135deg, rgba(167, 139, 250, 0.2) 0%, var(--bg-tertiary) 100%);
-  border-color: rgba(167, 139, 250, 0.4);
+  background: var(--bg-tertiary);
+  border-color: var(--accent-hover);
 }
 
 .agent-role {
   font-size: 11px;
-  color: rgba(167, 139, 250, 0.9);
+  color: var(--accent-primary);
   font-weight: 500;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -587,7 +594,7 @@ body {
 .team-separator-line {
   flex: 1;
   height: 1px;
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--border-divider);
 }
 
 .team-separator-label {
@@ -625,22 +632,22 @@ body {
 }
 
 .agent-status-badge.active {
-  background: rgba(74, 222, 128, 0.15);
+  background: rgba(74, 222, 128, 0.12);
   color: var(--success);
 }
 
 .agent-status-badge.idle {
-  background: rgba(14, 165, 233, 0.15);
-  color: #0ea5e9;
+  background: rgba(91, 155, 240, 0.12);
+  color: var(--accent-primary);
 }
 
 .agent-status-badge.collab {
-  background: rgba(245, 158, 11, 0.15);
+  background: rgba(245, 158, 11, 0.12);
   color: var(--warning);
 }
 
 .agent-status-badge.offline {
-  background: rgba(106, 106, 106, 0.15);
+  background: rgba(106, 106, 106, 0.12);
   color: var(--text-muted);
 }
 
@@ -663,7 +670,7 @@ body {
 
 .timeline-card {
   background: var(--bg-secondary);
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border-subtle);
   border-radius: var(--radius);
   padding: var(--spacing-lg);
   cursor: pointer;
@@ -673,7 +680,7 @@ body {
 
 .timeline-card:hover {
   background: var(--bg-tertiary);
-  border-color: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.12);
 }
 
 .timeline-card::before {
@@ -787,7 +794,7 @@ body {
 
 .inbox-item {
   background: var(--bg-secondary);
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border-subtle);
   border-radius: var(--radius);
   padding: var(--spacing-md);
   margin-bottom: var(--spacing-sm);
@@ -798,7 +805,7 @@ body {
 
 .inbox-item:hover {
   background: var(--bg-tertiary);
-  border-color: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.12);
 }
 
 .inbox-item.escalated {
@@ -876,7 +883,7 @@ body {
 /* Quick Actions */
 .quick-actions {
   padding: var(--spacing-md);
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  border-top: 1px solid var(--border-divider);
 }
 
 .quick-actions-title {
@@ -895,7 +902,7 @@ body {
 .expanded-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(26, 26, 46, 0.9);
+  background: rgba(37, 37, 33, 0.95);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -905,7 +912,7 @@ body {
 
 .expanded-card {
   background: var(--bg-secondary);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
   width: 100%;
   max-width: 700px;
@@ -985,7 +992,7 @@ body {
 .exchange-bubble.right {
   align-self: flex-end;
   background: var(--accent-primary);
-  color: #1a1a2e;
+  color: #1a1a1a;
   border-bottom-right-radius: 4px;
 }
 
@@ -1002,7 +1009,7 @@ body {
 }
 
 .exchange-bubble.right .exchange-bubble-header {
-  color: rgba(26, 26, 46, 0.7);
+  color: rgba(26, 26, 26, 0.7);
   font-weight: 500;
 }
 
@@ -1065,7 +1072,7 @@ body {
 .transcript-actions {
   margin-top: var(--spacing-xl);
   padding-top: var(--spacing-lg);
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  border-top: 1px solid var(--border-divider);
 }
 
 .transcript-section-title {
@@ -1082,7 +1089,7 @@ body {
   align-items: flex-start;
   gap: var(--spacing-sm);
   padding: var(--spacing-sm) 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  border-bottom: 1px solid var(--border-divider);
 }
 
 .action-item:last-child {
@@ -1129,7 +1136,7 @@ body {
 
 .btn-primary {
   background: var(--accent-primary);
-  color: #1a1a2e;
+  color: #1a1a1a;
 }
 
 .btn-primary:hover {
@@ -1139,7 +1146,7 @@ body {
 .btn-ghost {
   background: transparent;
   color: var(--text-secondary);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--border-subtle);
 }
 
 .btn-ghost:hover {
@@ -1173,21 +1180,21 @@ body {
 }
 
 .btn-success {
-  background: rgba(74, 222, 128, 0.15);
+  background: rgba(74, 222, 128, 0.12);
   color: var(--success);
 }
 
 .btn-success:hover {
-  background: rgba(74, 222, 128, 0.25);
+  background: rgba(74, 222, 128, 0.2);
 }
 
 .btn-danger {
-  background: rgba(239, 68, 68, 0.15);
+  background: rgba(239, 68, 68, 0.12);
   color: var(--error);
 }
 
 .btn-danger:hover {
-  background: rgba(239, 68, 68, 0.25);
+  background: rgba(239, 68, 68, 0.2);
 }
 
 /* ===========================================
@@ -1197,7 +1204,7 @@ body {
 .modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(26, 26, 46, 0.9);
+  background: rgba(37, 37, 33, 0.95);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1207,7 +1214,7 @@ body {
 
 .modal-content {
   background: var(--bg-secondary);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
   width: 100%;
   max-width: 480px;
@@ -1220,7 +1227,7 @@ body {
   align-items: center;
   justify-content: space-between;
   padding: var(--spacing-lg);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid var(--border-divider);
 }
 
 .modal-header h3 {
@@ -1276,7 +1283,7 @@ body {
   width: 100%;
   padding: 10px 12px;
   background: var(--bg-primary);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
   color: var(--text-primary);
   font-size: 14px;
@@ -1360,7 +1367,7 @@ body {
     transform: translateX(100%);
     transition: transform 0.3s ease;
     z-index: 50;
-    box-shadow: -4px 0 20px rgba(0, 0, 0, 0.3);
+    border-left: 1px solid var(--border-divider);
   }
   
   .panel-inbox.open {
@@ -1381,7 +1388,7 @@ body {
     transform: translateX(-100%);
     transition: transform 0.3s ease;
     z-index: 50;
-    box-shadow: 4px 0 20px rgba(0, 0, 0, 0.3);
+    border-right: 1px solid var(--border-divider);
   }
   
   .panel-agents.open {
@@ -1401,9 +1408,8 @@ body {
     height: auto;
     max-height: 200px;
     transform: none;
-    box-shadow: none;
     border: none;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    border-bottom: 1px solid var(--border-divider);
   }
   
   .panel-timeline {
