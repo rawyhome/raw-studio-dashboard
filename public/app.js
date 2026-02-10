@@ -164,8 +164,8 @@ async function loadAgents(force = false) {
 
 function renderAgents() {
   const container = document.getElementById('agents-list');
-  const agents = ['dev', 'scout', 'content', 'ops'];
-  const agentEmojis = { dev: '💻', scout: '🔍', content: '✍️', ops: '🔧' };
+  const agents = ['dev', 'scout', 'content', 'ops', 'atlas', 'ledger'];
+  const agentEmojis = { dev: '💻', scout: '🔍', content: '✍️', ops: '🔧', atlas: '🌍', ledger: '💰' };
 
   let html = '';
 
