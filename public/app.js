@@ -347,14 +347,6 @@ async function renderTeamChat(container) {
   `;
   
   container.innerHTML = html;
-  
-  // Auto-scroll to bottom
-  setTimeout(() => {
-    const timeline = document.getElementById('chat-timeline');
-    if (timeline) {
-      timeline.scrollTop = timeline.scrollHeight;
-    }
-  }, 100);
 }
 
 function getAgentColorClass(agent) {
