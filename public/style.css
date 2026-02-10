@@ -25,12 +25,14 @@
   --warning: #f59e0b;
   --error: #ef4444;
   
-  /* Agent Colors — updated for warm palette */
-  --agent-dev: #5b9bf0;
-  --agent-scout: #4ade80;
-  --agent-content: #f59e0b;
-  --agent-ops: #9a9a9a;
-  --agent-rawy: #5b9bf0;
+  /* Agent Colors — unique name colors */
+  --agent-rawy: #d4a574;   /* warm sand/gold — the boss */
+  --agent-dev: #5b9bf0;    /* blue */
+  --agent-scout: #4ade80;  /* green */
+  --agent-content: #c084fc;/* purple */
+  --agent-ops: #f59e0b;    /* amber/orange */
+  --agent-atlas: #22d3ee;  /* cyan/teal */
+  --agent-ledger: #f472b6; /* pink */
   
   /* Status Colors */
   --status-active: #4ade80;
@@ -617,6 +619,15 @@ body {
   text-transform: capitalize;
 }
 
+/* Agent name colors in left panel */
+.agent-card[data-agent="rawy"] .agent-name { color: var(--agent-rawy); }
+.agent-card[data-agent="dev"] .agent-name { color: var(--agent-dev); }
+.agent-card[data-agent="scout"] .agent-name { color: var(--agent-scout); }
+.agent-card[data-agent="content"] .agent-name { color: var(--agent-content); }
+.agent-card[data-agent="ops"] .agent-name { color: var(--agent-ops); }
+.agent-card[data-agent="atlas"] .agent-name { color: var(--agent-atlas); }
+.agent-card[data-agent="ledger"] .agent-name { color: var(--agent-ledger); }
+
 .agent-status-row {
   display: flex;
   align-items: center;
@@ -745,6 +756,15 @@ body {
   color: var(--text-muted);
 }
 
+/* Agent name colors in timeline cards */
+.timeline-card-agent.agent-rawy { color: var(--agent-rawy); }
+.timeline-card-agent.agent-dev { color: var(--agent-dev); }
+.timeline-card-agent.agent-scout { color: var(--agent-scout); }
+.timeline-card-agent.agent-content { color: var(--agent-content); }
+.timeline-card-agent.agent-ops { color: var(--agent-ops); }
+.timeline-card-agent.agent-atlas { color: var(--agent-atlas); }
+.timeline-card-agent.agent-ledger { color: var(--agent-ledger); }
+
 .timeline-card-agents {
   display: flex;
   align-items: center;
@@ -867,6 +887,15 @@ body {
   color: var(--text-secondary);
 }
 
+/* Agent name colors in inbox items */
+.inbox-agent.agent-rawy { color: var(--agent-rawy); }
+.inbox-agent.agent-dev { color: var(--agent-dev); }
+.inbox-agent.agent-scout { color: var(--agent-scout); }
+.inbox-agent.agent-content { color: var(--agent-content); }
+.inbox-agent.agent-ops { color: var(--agent-ops); }
+.inbox-agent.agent-atlas { color: var(--agent-atlas); }
+.inbox-agent.agent-ledger { color: var(--agent-ledger); }
+
 .inbox-actions {
   display: flex;
   gap: var(--spacing-xs);
@@ -894,6 +923,15 @@ body {
   color: var(--text-secondary);
   margin-bottom: var(--spacing-sm);
 }
+
+/* Agent name colors in detail popup header */
+.agent-detail-name.agent-rawy { color: var(--agent-rawy); }
+.agent-detail-name.agent-dev { color: var(--agent-dev); }
+.agent-detail-name.agent-scout { color: var(--agent-scout); }
+.agent-detail-name.agent-content { color: var(--agent-content); }
+.agent-detail-name.agent-ops { color: var(--agent-ops); }
+.agent-detail-name.agent-atlas { color: var(--agent-atlas); }
+.agent-detail-name.agent-ledger { color: var(--agent-ledger); }
 
 /* ===========================================
    EXPANDED CARD OVERLAY
@@ -1056,6 +1094,35 @@ body {
   font-size: 13px;
   text-transform: capitalize;
 }
+
+/* Agent name colors in standup/meeting turns */
+.transcript-agent.agent-rawy,
+.transcript-agent[data-agent="rawy"],
+.transcript-turn[data-agent="rawy"] .transcript-agent { color: var(--agent-rawy); }
+
+.transcript-agent.agent-dev,
+.transcript-agent[data-agent="dev"],
+.transcript-turn[data-agent="dev"] .transcript-agent { color: var(--agent-dev); }
+
+.transcript-agent.agent-scout,
+.transcript-agent[data-agent="scout"],
+.transcript-turn[data-agent="scout"] .transcript-agent { color: var(--agent-scout); }
+
+.transcript-agent.agent-content,
+.transcript-agent[data-agent="content"],
+.transcript-turn[data-agent="content"] .transcript-agent { color: var(--agent-content); }
+
+.transcript-agent.agent-ops,
+.transcript-agent[data-agent="ops"],
+.transcript-turn[data-agent="ops"] .transcript-agent { color: var(--agent-ops); }
+
+.transcript-agent.agent-atlas,
+.transcript-agent[data-agent="atlas"],
+.transcript-turn[data-agent="atlas"] .transcript-agent { color: var(--agent-atlas); }
+
+.transcript-agent.agent-ledger,
+.transcript-agent[data-agent="ledger"],
+.transcript-turn[data-agent="ledger"] .transcript-agent { color: var(--agent-ledger); }
 
 .transcript-turn-num {
   font-size: 11px;

@@ -212,7 +212,7 @@ async function showAgentDetailModal(agent) {
   let html = `
     <div class="expanded-header">
       <span class="timeline-card-type" style="background: var(--agent-${agent}, #6366f1); color: white;">${agentEmojis[agent]} Agent</span>
-      <h2>${agentEmojis[agent]} ${agent.charAt(0).toUpperCase() + agent.slice(1)}</h2>
+      <h2 class="agent-detail-name agent-${agent}">${agentEmojis[agent]} ${agent.charAt(0).toUpperCase() + agent.slice(1)}</h2>
       <div style="margin-top: var(--spacing-sm); display: flex; gap: var(--spacing-md); align-items: center;">
         <span class="card-badge ${statusInfo.class}">${statusInfo.label}</span>
         <span style="color: var(--text-secondary);">${agentRoles[agent]}</span>
@@ -418,7 +418,7 @@ function renderTaskCard(task, timeAgo) {
       <div class="timeline-card-title">${escapeHtml(task.title)}</div>
       <div class="timeline-card-footer">
         <span class="card-badge ${task.status}">${statusEmoji} ${formatStatus(task.status)}</span>
-        <span>${getAgentEmoji(task.assignee)} ${task.assignee}</span>
+        <span class="timeline-card-agent agent-${task.assignee}">${getAgentEmoji(task.assignee)} ${task.assignee}</span>
         ${task.result ? `<span>• ${task.result.substring(0, 30)}${task.result.length > 30 ? '...' : ''}</span>` : ''}
       </div>
     </div>
@@ -441,9 +441,9 @@ function renderCollabCard(collab, timeAgo) {
       <div class="timeline-card-footer">
         <span class="card-badge ${statusClass}">${statusEmoji} ${collab.status}</span>
         <span class="timeline-card-agents">
-          ${getAgentEmoji(collab.initiator)} ${collab.initiator}
+          <span class="timeline-card-agent agent-${collab.initiator}">${getAgentEmoji(collab.initiator)} ${collab.initiator}</span>
           <span class="timeline-card-arrow">→</span>
-          ${getAgentEmoji(collab.tagged)} ${collab.tagged}
+          <span class="timeline-card-agent agent-${collab.tagged}">${getAgentEmoji(collab.tagged)} ${collab.tagged}</span>
         </span>
         <span>Round ${collab.currentRound}/2</span>
       </div>
@@ -559,7 +559,7 @@ function renderApprovalItem(task) {
         <span class="inbox-item-time">${formatTimeAgo(task.lastUpdated || task.created)}</span>
       </div>
       <div class="inbox-item-title">${escapeHtml(task.title)}</div>
-      <div class="inbox-item-meta">${getAgentEmoji(task.assignee)} ${task.assignee} • ${task.id}</div>
+      <div class="inbox-item-meta"><span class="inbox-agent agent-${task.assignee}">${getAgentEmoji(task.assignee)} ${task.assignee}</span> • ${task.id}</div>
       <div class="inbox-actions">
         <button class="btn btn-sm btn-success" onclick="event.stopPropagation(); updateTaskStatus('${task.id}', 'done')">✓ Approve</button>
         <button class="btn btn-sm btn-danger" onclick="event.stopPropagation(); updateTaskStatus('${task.id}', 'in-progress')">✕ Reject</button>
@@ -577,7 +577,7 @@ function renderEscalatedItem(collab) {
       </div>
       <div class="inbox-item-title">${escapeHtml(collab.topic)}</div>
       <div class="inbox-item-meta">
-        ${getAgentEmoji(collab.initiator)} ${collab.initiator} → ${getAgentEmoji(collab.tagged)} ${collab.tagged}
+        <span class="inbox-agent agent-${collab.initiator}">${getAgentEmoji(collab.initiator)} ${collab.initiator}</span> → <span class="inbox-agent agent-${collab.tagged}">${getAgentEmoji(collab.tagged)} ${collab.tagged}</span>
       </div>
       <div class="inbox-actions">
         <button class="btn btn-sm btn-success" onclick="event.stopPropagation(); resolveCollab('${collab.id}')">✓ Resolve</button>
@@ -756,11 +756,11 @@ async function loadStandupDetail(date) {
     html += '<div style="margin-bottom: var(--spacing-lg);">';
     for (const turn of meeting.turns) {
       html += `
-        <div class="transcript-turn">
+        <div class="transcript-turn" data-agent="${turn.agent}">
           <div class="transcript-avatar">${getAgentEmoji(turn.agent)}</div>
           <div class="transcript-content">
             <div class="transcript-header">
-              <span class="transcript-agent" style="color: var(--agent-${turn.agent});">${turn.agent}</span>
+              <span class="transcript-agent agent-${turn.agent}">${turn.agent}</span>
               <span class="transcript-turn-num">Turn ${turn.turn}</span>
             </div>
             <div class="transcript-message">${escapeHtml(turn.message)}</div>
