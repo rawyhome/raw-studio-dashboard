@@ -242,7 +242,7 @@ async function renderApprovals(container) {
   `;
 }
 
-// Team Chat View - Unified Timeline
+// Team Chat View - Session pairs (First instruction → Last result)
 async function renderTeamChat(container) {
   const response = await fetch(`${API_BASE}/api/team-chat`);
   const sessions = await response.json();
@@ -252,75 +252,93 @@ async function renderTeamChat(container) {
     return;
   }
 
-  // Merge all messages from all sessions into one flat list
-  const allMessages = [];
-  
-  sessions.forEach(session => {
-    const agent = session.agent;
-    
-    session.messages.forEach(msg => {
-      const isUser = msg.role === 'user';
-      // User = Rawy talking TO the agent
-      // Assistant = Agent responding
-      const from = isUser ? 'Rawy' : agent;
-      const to = isUser ? agent : 'Rawy';
-      
-      allMessages.push({
-        from,
-        to,
-        content: msg.content,
-        timestamp: msg.timestamp || session.timestamp,
-        isUser,
-        agent
-      });
-    });
-  });
-  
-  // Sort by timestamp (oldest first for chat-like display)
-  allMessages.sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
-  
-  // Build unified timeline HTML
+  // Build session-pair timeline HTML
   let html = `
     <div class="unified-chat-container">
       <div class="unified-chat-header">
         <span class="unified-chat-title">💬 Team Chat</span>
-        <span class="unified-chat-count">${allMessages.length} messages</span>
+        <span class="unified-chat-count">${sessions.length} sessions</span>
       </div>
       <div class="unified-chat-timeline" id="chat-timeline">
   `;
 
-  allMessages.forEach(msg => {
-    const fromColor = getAgentColorClass(msg.from);
-    const toColor = getAgentColorClass(msg.to);
-    const fromEmoji = getAgentEmoji(msg.from);
-    const time = msg.timestamp ? formatDateTime(msg.timestamp) : '';
-    const fileMentions = extractFileMentions(msg.content);
-    const content = truncateContent(msg.content, 400);
+  sessions.forEach((session, index) => {
+    const agent = session.agent;
+    const agentColor = getAgentColorClass(agent);
+    const agentEmoji = getAgentEmoji(agent);
+    const sessionTime = session.timestamp ? formatDateTime(session.timestamp) : '';
     
-    // Determine if this is Rawy initiating or an agent responding
-    const isRawy = msg.from === 'Rawy';
+    // Find instruction (first user message) and result (last assistant message)
+    const instruction = session.messages.find(m => m.role === 'user');
+    const result = session.messages.find(m => m.role === 'assistant');
     
+    // Session separator line (except for first)
+    if (index > 0) {
+      html += `<div class="session-separator"></div>`;
+    }
+    
+    // Session container
+    html += `<div class="session-pair">`;
+    
+    // Session header with agent and time
     html += `
-      <div class="unified-message ${isRawy ? 'message-rawy' : 'message-agent'}">
-        <div class="message-avatar ${fromColor}">
-          <span class="avatar-emoji">${fromEmoji}</span>
+      <div class="session-pair-header">
+        <div class="session-agent-badge ${agentColor}">
+          <span class="session-agent-emoji">${agentEmoji}</span>
+          <span class="session-agent-name">${agent}</span>
         </div>
-        <div class="message-body">
-          <div class="message-header">
-            <span class="message-from ${fromColor}">${msg.from}</span>
-            <span class="message-arrow">→</span>
-            <span class="message-to ${toColor}">@${msg.to}</span>
-            <time class="message-time">${time}</time>
-          </div>
-          <div class="message-content">${escapeHtml(content)}</div>
-          ${fileMentions.length > 0 ? `
-            <div class="message-files">
-              ${fileMentions.map(f => `<span class="message-file">📄 ${escapeHtml(f)}</span>`).join('')}
-            </div>
-          ` : ''}
-        </div>
+        <time class="session-time">${sessionTime}</time>
       </div>
     `;
+    
+    // Instruction bubble (Rawy → Agent)
+    if (instruction) {
+      const content = truncateContent(instruction.content, 300);
+      html += `
+        <div class="session-message instruction">
+          <div class="message-avatar agent-rawy">
+            <span class="avatar-emoji">⚙️</span>
+          </div>
+          <div class="session-message-body">
+            <div class="session-message-header">
+              <span class="message-from agent-rawy">Rawy</span>
+              <span class="message-arrow">→</span>
+              <span class="message-to ${agentColor}">@${agent}</span>
+            </div>
+            <div class="message-content">${escapeHtml(content)}</div>
+          </div>
+        </div>
+      `;
+    }
+    
+    // Result bubble (Agent → Rawy)
+    if (result) {
+      const content = truncateContent(result.content, 500);
+      const fileMentions = extractFileMentions(result.content);
+      
+      html += `
+        <div class="session-message result">
+          <div class="message-avatar ${agentColor}">
+            <span class="avatar-emoji">${agentEmoji}</span>
+          </div>
+          <div class="session-message-body">
+            <div class="session-message-header">
+              <span class="message-from ${agentColor}">${agent}</span>
+              <span class="message-arrow">→</span>
+              <span class="message-to agent-rawy">@Rawy</span>
+            </div>
+            <div class="message-content">${escapeHtml(content)}</div>
+            ${fileMentions.length > 0 ? `
+              <div class="message-files">
+                ${fileMentions.map(f => `<span class="message-file">📄 ${escapeHtml(f)}</span>`).join('')}
+              </div>
+            ` : ''}
+          </div>
+        </div>
+      `;
+    }
+    
+    html += `</div>`; // Close session-pair
   });
 
   html += `

@@ -101,6 +101,7 @@ app.get('/api/strategy/html', (req, res) => {
 });
 
 // API: Get team chat - session transcripts
+// Shows only: First user message (instruction) + Last assistant message (result)
 app.get('/api/team-chat', (req, res) => {
   try {
     const sessions = [];
@@ -125,7 +126,7 @@ app.get('/api/team-chat', (req, res) => {
           const content = fs.readFileSync(filePath, 'utf8');
           const lines = content.split('\n').filter(l => l.trim());
           
-          const messages = [];
+          const allMessages = [];
           let sessionInfo = { timestamp: mtime.toISOString() };
           
           for (const line of lines) {
@@ -152,7 +153,7 @@ app.get('/api/team-chat', (req, res) => {
                 if (textContent && !textContent.startsWith('{"type":"toolCall"') && 
                     !textContent.startsWith('{"type":"toolResult"') &&
                     msg.role !== 'system') {
-                  messages.push({
+                  allMessages.push({
                     role: msg.role,
                     content: textContent.trim(),
                     timestamp: entry.timestamp || sessionInfo.timestamp,
@@ -165,12 +166,28 @@ app.get('/api/team-chat', (req, res) => {
             }
           }
           
-          if (messages.length > 0) {
+          // Filter to only first user message and last assistant message
+          const userMessages = allMessages.filter(m => m.role === 'user');
+          const assistantMessages = allMessages.filter(m => m.role === 'assistant');
+          
+          const filteredMessages = [];
+          
+          // First user message (the instruction/task)
+          if (userMessages.length > 0) {
+            filteredMessages.push(userMessages[0]);
+          }
+          
+          // Last assistant message (the final result)
+          if (assistantMessages.length > 0) {
+            filteredMessages.push(assistantMessages[assistantMessages.length - 1]);
+          }
+          
+          if (filteredMessages.length > 0) {
             sessions.push({
               sessionId,
               agent: agent === 'main' ? 'Rawy' : agent,
               timestamp: sessionInfo.timestamp,
-              messages: messages.slice(0, 50) // Limit messages per session
+              messages: filteredMessages // Only 2 messages max: first user + last assistant
             });
           }
         } catch (e) {

@@ -218,7 +218,7 @@ body {
   gap: var(--spacing-xs);
 }
 
-.content {
+.main-content {
   flex: 1;
   padding: var(--spacing-lg);
   overflow-y: auto;
@@ -402,7 +402,7 @@ body {
 
 .activity-avatar.dev { background: rgba(88, 166, 255, 0.2); }
 .activity-avatar.scout { background: rgba(35, 134, 54, 0.2); }
-.activity-avatar.content { background: rgba(158, 140, 60, 0.2); }
+.activity-avatar.content { background: rgba(158, 140, 60, 0.2); flex: none; }
 
 .activity-content {
   flex: 1;
@@ -905,7 +905,92 @@ body {
   border-left-color: #e3b341;
 }
 
-/* Activity Styles Update - Ensure content displays */
+/* Session Pair Styles */
+.session-pair {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  padding: var(--spacing-md);
+  margin-bottom: var(--spacing-md);
+}
+
+.session-separator {
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--border-color), transparent);
+  margin: var(--spacing-lg) 0;
+  opacity: 0.5;
+}
+
+.session-pair-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--spacing-md);
+  padding-bottom: var(--spacing-sm);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.session-agent-badge {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+  padding: var(--spacing-xs) var(--spacing-sm);
+  border-radius: 16px;
+  background: var(--bg-tertiary);
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.session-agent-emoji {
+  font-size: 1rem;
+}
+
+.session-agent-name {
+  text-transform: capitalize;
+}
+
+.session-time {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.session-message {
+  display: flex;
+  gap: var(--spacing-md);
+  padding: var(--spacing-md);
+  border-radius: var(--radius);
+  transition: background 0.2s;
+}
+
+.session-message:hover {
+  background: var(--bg-tertiary);
+}
+
+.session-message.instruction {
+  border-left: 3px solid #a371f7;
+  margin-bottom: var(--spacing-sm);
+}
+
+.session-message.result {
+  border-left: 3px solid transparent;
+}
+
+.session-message.result.agent-dev { border-left-color: #58a6ff; }
+.session-message.result.agent-scout { border-left-color: #3fb950; }
+.session-message.result.agent-content { border-left-color: #e3b341; }
+
+.session-message-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.session-message-header {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+  margin-bottom: var(--spacing-xs);
+  flex-wrap: wrap;
+}
 .activity-item {
   display: flex;
   gap: var(--spacing-md);
