@@ -1,66 +1,26 @@
-# Progress Log
-Run: 217baa64-bbbc-4483-b9ab-3450a178a68f
-Task: Add real-time activity feed to Raw Studio Mission Control dashboard
-Started: 2026-02-11T09:32:00+01:00
 
-## Codebase Patterns
-- Express server on port 3847, started only if require.main === module (for testing)
-- API routes mounted under /api
-- Static files served from public/
-- Uses CommonJS (require/module.exports)
-- Tests use node:test built-in framework
-- SSE endpoint: /api/events/sse with proper headers
-- Use Set for tracking active connections
-- Export functions via module.exports for testability
 
----
-
-## 2026-02-11 09:45 - US-001: Set up SSE endpoint infrastructure
-- Implemented SSE endpoint at /api/events/sse with proper headers (text/event-stream, no-cache, keep-alive)
-- Created sseClients Set to track active connections
-- Added heartbeat/ping mechanism every 30 seconds
-- Implemented proper client disconnection handling (req.on('close') and req.on('error'))
-- Exported broadcast(eventType, data) function for other modules to emit events
-- Made app.listen() conditional (require.main === module) to allow testing
-- Created comprehensive test suite (sse.test.js) with 10 tests covering all acceptance criteria
+## 2026-02-11 09:57 - US-001: Add tasks.json file watcher with SSE broadcast
+- Created tasksWatcher.js module with fs.watchFile for cross-platform atomic write handling
+- Watcher detects changes to tasks.json using fs.watchFile with 500ms polling interval
+- Broadcasts 'task:created' event when new tasks are added
+- Broadcasts 'task:updated' event with {taskId, status, assignee, timestamp} on task changes
+- Properly handles file read errors without crashing (logs error, continues watching)
+- Exports closeTasksWatcher() for cleanup and testing
+- Integrated with server.js - initializes tasks watcher on startup
+- Created comprehensive test suite (tasksWatcher.test.js) with 19 tests covering all functionality
 - All tests pass successfully
 
 **Files changed:**
-- server.js: Added SSE infrastructure, made listen conditional
-- sse.test.js: Created comprehensive test suite
-- progress.txt: Created progress log
+- tasksWatcher.js: New file watcher module for tasks.json
+- tasksWatcher.test.js: Comprehensive test suite (19 tests)
+- server.js: Import and initialize tasks watcher after memory watchers
 
 **Learnings:**
-- Set works well for tracking SSE connections
-- require.main === module pattern allows testing Express apps without starting server
-- node:test is built-in and works well for basic testing
-- SSE format: `event: <type>\ndata: <json>\n\n`
-
----
-
-## 2026-02-11 10:00 - US-002: Add file watcher for agent memory folders
-- Created memoryWatcher.js module with fs.watch implementation
-- Watch all AGENT_WORKSPACES memory/ directories for .md file changes
-- Debounce events at 100ms using setTimeout/clearTimeout pattern
-- Emit 'memory:activity' SSE events with payload: {agent, filename, timestamp, type}
-- Distinguish 'created' vs 'modified' using a Set to track seen files
-- Skip non-.md files (only watch markdown memory files)
-- Handle watcher errors gracefully (log error, continue with other agents)
-- Integrated with server.js SSE broadcast infrastructure
-- Created comprehensive test suite (memoryWatcher.test.js) with 18 tests
-- All memory watcher tests pass successfully
-- Server initializes 7 watchers on startup (dev, scout, content, ops, atlas, ledger, rawy)
-
-**Files changed:**
-- memoryWatcher.js: New file watcher module
-- memoryWatcher.test.js: Comprehensive test suite (18 tests)
-- server.js: Import and initialize memory watchers after AGENT_WORKSPACES definition
-
-**Learnings:**
-- fs.watch is efficient for file system monitoring
-- Debouncing file events is essential due to rapid successive writes
-- Using a Set to track seen files allows distinguishing create vs modify
-- fs.watch triggers on both file creation and modification
-- Error handling per-watcher prevents one failure from breaking all watchers
+- fs.watchFile is better for atomic write handling than fs.watch (as specified)
+- fs.watchFile uses polling (interval option) which is more reliable across platforms
+- Tracking previous state allows distinguishing creates from updates
+- The tasks.json structure has tasks array with {id, status, assignee, title, ...}
+- Server correctly exports tasksWatcher and closeTasksWatcher for testability
 
 ---

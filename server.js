@@ -113,6 +113,24 @@ const AGENT_WORKSPACES = {
 memoryWatchers = initializeWatchers(AGENT_WORKSPACES, broadcast);
 console.log(`[Server] Initialized ${getWatcherCount()} memory watchers`);
 
+// ===========================================
+// Tasks Watcher - Watch tasks.json for changes
+// ===========================================
+
+const { initializeTasksWatcher, closeTasksWatcher } = require('./tasksWatcher');
+
+// Export tasks watcher controls for testing
+let tasksWatcher;
+
+// Initialize tasks watcher
+const TASKS_PATH = path.join(WORKSPACE_ROOT, 'tasks.json');
+tasksWatcher = initializeTasksWatcher(TASKS_PATH, broadcast);
+console.log('[Server] Initialized tasks watcher');
+
+// Export tasks watcher for testing
+module.exports.tasksWatcher = tasksWatcher;
+module.exports.closeTasksWatcher = closeTasksWatcher;
+
 // Export memory watcher for testing
 module.exports.memoryWatchers = memoryWatchers;
 
