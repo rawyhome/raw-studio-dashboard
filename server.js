@@ -6,6 +6,79 @@ const { marked } = require('marked');
 const app = express();
 const PORT = 3847;
 
+// ===========================================
+// SSE (Server-Sent Events) Infrastructure
+// ===========================================
+
+// Store active SSE connections
+const sseClients = new Set();
+
+/**
+ * Broadcast an event to all connected SSE clients
+ * @param {string} eventType - The event type/name
+ * @param {Object} data - The event data (will be JSON serialized)
+ */
+function broadcast(eventType, data) {
+  const message = `event: ${eventType}\ndata: ${JSON.stringify(data)}\n\n`;
+  sseClients.forEach(client => {
+    try {
+      client.write(message);
+    } catch (err) {
+      // Client disconnected, will be cleaned up on next heartbeat
+      console.error(`Error broadcasting to client: ${err.message}`);
+    }
+  });
+}
+
+/**
+ * Send a heartbeat/ping to all connected clients to keep connections alive
+ */
+function sendHeartbeat() {
+  const heartbeatMessage = `event: heartbeat\ndata: ${JSON.stringify({ timestamp: Date.now() })}\n\n`;
+  sseClients.forEach(client => {
+    try {
+      client.write(heartbeatMessage);
+    } catch (err) {
+      // Client disconnected, will be cleaned up
+      console.error(`Error sending heartbeat to client: ${err.message}`);
+    }
+  });
+}
+
+// Start heartbeat interval (30 seconds)
+const heartbeatInterval = setInterval(sendHeartbeat, 30000);
+
+// SSE endpoint
+app.get('/api/events/sse', (req, res) => {
+  // Set SSE headers
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no'); // Disable nginx buffering if present
+  
+  // Send initial connection confirmation
+  res.write(`event: connected\ndata: ${JSON.stringify({ clientId: Date.now() })}\n\n`);
+  
+  // Add client to tracking set
+  sseClients.add(res);
+  console.log(`SSE client connected. Total clients: ${sseClients.size}`);
+  
+  // Handle client disconnect
+  req.on('close', () => {
+    sseClients.delete(res);
+    console.log(`SSE client disconnected. Total clients: ${sseClients.size}`);
+  });
+  
+  // Handle errors
+  req.on('error', (err) => {
+    console.error(`SSE client error: ${err.message}`);
+    sseClients.delete(res);
+  });
+});
+
+// Export broadcast function for use by other modules
+module.exports = { app, broadcast, sseClients, sendHeartbeat };
+
 // Disable caching for all API routes
 app.use('/api', (req, res, next) => {
   res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
@@ -1516,14 +1589,18 @@ app.get('/api/timeline', (req, res) => {
   }
 });
 
-app.listen(PORT, () => {
-  console.log(`CEO Dashboard running at http://localhost:${PORT}`);
-  console.log(`Dashboard: http://localhost:${PORT}`);
-  console.log(`Tasks: http://localhost:${PORT}/api/tasks`);
-  console.log(`Agent Activity: http://localhost:${PORT}/api/agent-activity`);
-  console.log(`Recent Activity: http://localhost:${PORT}/api/activity`);
-  console.log(`Strategy: http://localhost:${PORT}/api/strategy`);
-  console.log(`Team Chat: http://localhost:${PORT}/api/team-chat`);
-  console.log(`Meetings: http://localhost:${PORT}/api/meetings`);
-  console.log(`Collaborations: http://localhost:${PORT}/api/collabs`);
-});
+// Start server only if this file is run directly (not required as a module)
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`CEO Dashboard running at http://localhost:${PORT}`);
+    console.log(`Dashboard: http://localhost:${PORT}`);
+    console.log(`Tasks: http://localhost:${PORT}/api/tasks`);
+    console.log(`Agent Activity: http://localhost:${PORT}/api/agent-activity`);
+    console.log(`Recent Activity: http://localhost:${PORT}/api/activity`);
+    console.log(`Strategy: http://localhost:${PORT}/api/strategy`);
+    console.log(`Team Chat: http://localhost:${PORT}/api/team-chat`);
+    console.log(`Meetings: http://localhost:${PORT}/api/meetings`);
+    console.log(`Collaborations: http://localhost:${PORT}/api/collabs`);
+    console.log(`SSE Events: http://localhost:${PORT}/api/events/sse`);
+  });
+}

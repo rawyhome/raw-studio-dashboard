@@ -1,0 +1,39 @@
+# Progress Log
+Run: 217baa64-bbbc-4483-b9ab-3450a178a68f
+Task: Add real-time activity feed to Raw Studio Mission Control dashboard
+Started: 2026-02-11T09:32:00+01:00
+
+## Codebase Patterns
+- Express server on port 3847, started only if require.main === module (for testing)
+- API routes mounted under /api
+- Static files served from public/
+- Uses CommonJS (require/module.exports)
+- Tests use node:test built-in framework
+- SSE endpoint: /api/events/sse with proper headers
+- Use Set for tracking active connections
+- Export functions via module.exports for testability
+
+---
+
+## 2026-02-11 09:45 - US-001: Set up SSE endpoint infrastructure
+- Implemented SSE endpoint at /api/events/sse with proper headers (text/event-stream, no-cache, keep-alive)
+- Created sseClients Set to track active connections
+- Added heartbeat/ping mechanism every 30 seconds
+- Implemented proper client disconnection handling (req.on('close') and req.on('error'))
+- Exported broadcast(eventType, data) function for other modules to emit events
+- Made app.listen() conditional (require.main === module) to allow testing
+- Created comprehensive test suite (sse.test.js) with 10 tests covering all acceptance criteria
+- All tests pass successfully
+
+**Files changed:**
+- server.js: Added SSE infrastructure, made listen conditional
+- sse.test.js: Created comprehensive test suite
+- progress.txt: Created progress log
+
+**Learnings:**
+- Set works well for tracking SSE connections
+- require.main === module pattern allows testing Express apps without starting server
+- node:test is built-in and works well for basic testing
+- SSE format: `event: <type>\ndata: <json>\n\n`
+
+---
