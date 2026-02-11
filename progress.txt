@@ -37,3 +37,30 @@ Started: 2026-02-11T09:32:00+01:00
 - SSE format: `event: <type>\ndata: <json>\n\n`
 
 ---
+
+## 2026-02-11 10:00 - US-002: Add file watcher for agent memory folders
+- Created memoryWatcher.js module with fs.watch implementation
+- Watch all AGENT_WORKSPACES memory/ directories for .md file changes
+- Debounce events at 100ms using setTimeout/clearTimeout pattern
+- Emit 'memory:activity' SSE events with payload: {agent, filename, timestamp, type}
+- Distinguish 'created' vs 'modified' using a Set to track seen files
+- Skip non-.md files (only watch markdown memory files)
+- Handle watcher errors gracefully (log error, continue with other agents)
+- Integrated with server.js SSE broadcast infrastructure
+- Created comprehensive test suite (memoryWatcher.test.js) with 18 tests
+- All memory watcher tests pass successfully
+- Server initializes 7 watchers on startup (dev, scout, content, ops, atlas, ledger, rawy)
+
+**Files changed:**
+- memoryWatcher.js: New file watcher module
+- memoryWatcher.test.js: Comprehensive test suite (18 tests)
+- server.js: Import and initialize memory watchers after AGENT_WORKSPACES definition
+
+**Learnings:**
+- fs.watch is efficient for file system monitoring
+- Debouncing file events is essential due to rapid successive writes
+- Using a Set to track seen files allows distinguishing create vs modify
+- fs.watch triggers on both file creation and modification
+- Error handling per-watcher prevents one failure from breaking all watchers
+
+---

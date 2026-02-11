@@ -79,6 +79,15 @@ app.get('/api/events/sse', (req, res) => {
 // Export broadcast function for use by other modules
 module.exports = { app, broadcast, sseClients, sendHeartbeat };
 
+// ===========================================
+// Memory Watcher - Watch agent memory folders
+// ===========================================
+
+const { initializeWatchers, closeAllWatchers, getWatcherCount } = require('./memoryWatcher');
+
+// Export memory watcher controls for testing (initialized later)
+let memoryWatchers;
+
 // Disable caching for all API routes
 app.use('/api', (req, res, next) => {
   res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
@@ -99,6 +108,13 @@ const AGENT_WORKSPACES = {
   ledger: '/Users/rawy/.openclaw/workspace-ledger',
   rawy: '/Users/rawy/.openclaw/workspace'
 };
+
+// Initialize memory watchers for all agent workspaces
+memoryWatchers = initializeWatchers(AGENT_WORKSPACES, broadcast);
+console.log(`[Server] Initialized ${getWatcherCount()} memory watchers`);
+
+// Export memory watcher for testing
+module.exports.memoryWatchers = memoryWatchers;
 
 // Session paths for Team Chat
 const SESSION_PATHS = {
