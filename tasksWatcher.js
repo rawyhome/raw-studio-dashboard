@@ -141,15 +141,18 @@ function broadcastTaskEvent(eventType, task) {
     return;
   }
 
+  // Map to spec-compliant format: task_update
   const payload = {
+    type: 'task_update',
+    agent: task.assignee || 'unknown',
+    file: `${task.id}.json`,
+    ts: new Date().toISOString(),
     taskId: task.id,
-    status: task.status,
-    assignee: task.assignee,
-    timestamp: new Date().toISOString()
+    status: task.status
   };
 
   try {
-    broadcastFn(eventType, payload);
+    broadcastFn('task_update', payload);
     console.log(`[TasksWatcher] Event: ${eventType} - ${task.id}`);
   } catch (err) {
     console.error(`[TasksWatcher] Failed to broadcast event: ${err.message}`);

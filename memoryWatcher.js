@@ -98,15 +98,16 @@ function watchMemoryDirectory(agent, memoryPath, broadcastFn) {
       const debounceKey = `${agent}:${filename}`;
       debounceEvent(debounceKey, () => {
         const payload = {
+          type: 'agent_activity',
           agent,
-          filename,
-          timestamp: new Date().toISOString(),
-          type
+          file: filename,
+          ts: new Date().toISOString(),
+          activityType: type
         };
 
         try {
-          broadcastFn('memory:activity', payload);
-          console.log(`[MemoryWatcher] Event: ${type} - ${agent}/${filename}`);
+          broadcastFn('agent_activity', payload);
+          console.log(`[MemoryWatcher] Event: agent_activity - ${agent}/${filename}`);
         } catch (err) {
           console.error(`[MemoryWatcher] Failed to broadcast event: ${err.message}`);
         }

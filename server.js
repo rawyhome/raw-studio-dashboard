@@ -48,8 +48,8 @@ function sendHeartbeat() {
 // Start heartbeat interval (30 seconds)
 const heartbeatInterval = setInterval(sendHeartbeat, 30000);
 
-// SSE endpoint
-app.get('/api/events/sse', (req, res) => {
+// SSE endpoint - Main event stream
+app.get('/api/events', (req, res) => {
   // Set SSE headers
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache');
@@ -130,6 +130,38 @@ console.log('[Server] Initialized tasks watcher');
 // Export tasks watcher for testing
 module.exports.tasksWatcher = tasksWatcher;
 module.exports.closeTasksWatcher = closeTasksWatcher;
+
+// ===========================================
+// Collabs Watcher - Watch collabs directory for changes
+// ===========================================
+
+const { initializeCollabsWatcher, closeCollabsWatcher } = require('./collabsWatcher');
+
+let collabsWatcher;
+
+// Initialize collabs watcher
+collabsWatcher = initializeCollabsWatcher(COLLABS_DIR, broadcast);
+console.log('[Server] Initialized collabs watcher');
+
+// Export collabs watcher for testing
+module.exports.collabsWatcher = collabsWatcher;
+module.exports.closeCollabsWatcher = closeCollabsWatcher;
+
+// ===========================================
+// Meetings Watcher - Watch meetings directory for changes
+// ===========================================
+
+const { initializeMeetingsWatcher, closeMeetingsWatcher } = require('./meetingsWatcher');
+
+let meetingsWatcher;
+
+// Initialize meetings watcher
+meetingsWatcher = initializeMeetingsWatcher(MEETINGS_DIR, broadcast);
+console.log('[Server] Initialized meetings watcher');
+
+// Export meetings watcher for testing
+module.exports.meetingsWatcher = meetingsWatcher;
+module.exports.closeMeetingsWatcher = closeMeetingsWatcher;
 
 // Export memory watcher for testing
 module.exports.memoryWatchers = memoryWatchers;
@@ -1635,6 +1667,6 @@ if (require.main === module) {
     console.log(`Team Chat: http://localhost:${PORT}/api/team-chat`);
     console.log(`Meetings: http://localhost:${PORT}/api/meetings`);
     console.log(`Collaborations: http://localhost:${PORT}/api/collabs`);
-    console.log(`SSE Events: http://localhost:${PORT}/api/events/sse`);
+    console.log(`SSE Events: http://localhost:${PORT}/api/events`);
   });
 }
