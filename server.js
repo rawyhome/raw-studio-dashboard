@@ -1480,6 +1480,12 @@ app.get('/api/timeline', (req, res) => {
               const content = fs.readFileSync(path.join(MEETINGS_DIR, file), 'utf8');
               const meeting = JSON.parse(content);
               
+              // Get first turn preview
+              let firstTurnPreview = null;
+              if (meeting.turns && meeting.turns.length > 0) {
+                firstTurnPreview = meeting.turns[0].message || null;
+              }
+              
               items.push({
                 type: 'standup',
                 date: meeting.date,
@@ -1487,6 +1493,7 @@ app.get('/api/timeline', (req, res) => {
                 participants: meeting.participants || [],
                 turnCount: meeting.turns ? meeting.turns.length : 0,
                 actionItemCount: meeting.actionItems ? meeting.actionItems.length : 0,
+                firstTurnPreview,
                 timestamp: meeting.date
               });
             } catch (e) {

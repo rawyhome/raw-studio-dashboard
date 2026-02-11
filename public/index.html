@@ -21,6 +21,7 @@
       <div class="top-bar-status">
         <span class="status-dot green" id="system-status-dot"></span>
         <span class="status-text" id="system-status-text">All Systems Operational</span>
+        <span class="top-bar-clock" id="top-bar-clock">--:--</span>
       </div>
     </header>
 
@@ -116,5 +117,56 @@
   </div>
 
   <script src="app.js"></script>
+
+  <!-- Strategy Panel (Slide-out) -->
+  <div class="strategy-panel-overlay" id="strategy-panel-overlay">
+    <div class="strategy-panel">
+      <div class="strategy-panel-header">
+        <h2>📄 Strategy</h2>
+        <button class="strategy-panel-close" onclick="closeStrategyPanel()">×</button>
+      </div>
+      <div class="strategy-panel-content">
+        <div class="strategy-content" id="strategy-content">
+          <div class="loading-state">Loading strategy...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toast-container"></div>
+
+  <!-- Keyboard Shortcuts Help -->
+  <div class="shortcuts-help">
+    <button class="shortcuts-toggle" title="Keyboard shortcuts">?</button>
+    <div class="shortcuts-tooltip">
+      <div class="shortcuts-tooltip-title">Keyboard Shortcuts</div>
+      <div class="shortcut-row">
+        <span class="shortcut-desc">Close modal/panel</span>
+        <span class="shortcut-key">Esc</span>
+      </div>
+      <div class="shortcut-row">
+        <span class="shortcut-desc">Filter: All</span>
+        <span class="shortcut-key">1</span>
+      </div>
+      <div class="shortcut-row">
+        <span class="shortcut-desc">Filter: Tasks</span>
+        <span class="shortcut-key">2</span>
+      </div>
+      <div class="shortcut-row">
+        <span class="shortcut-desc">Filter: Collabs</span>
+        <span class="shortcut-key">3</span>
+      </div>
+      <div class="shortcut-row">
+        <span class="shortcut-desc">Filter: Standups</span>
+        <span class="shortcut-key">4</span>
+      </div>
+      <div class="shortcut-row">
+        <span class="shortcut-desc">New Task</span>
+        <span class="shortcut-key">n</span>
+      </div>
+    </div>
+  </div>
+
 </body>
 </html>
