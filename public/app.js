@@ -26,12 +26,20 @@ let agentsInterval;
 let inboxInterval;
 let clockInterval;
 
+// SSE Client
+let sseConnection = null;
+let sseReconnectTimer = null;
+let sseReconnectAttempts = 0;
+const SSE_MAX_RECONNECT_ATTEMPTS = 10;
+const SSE_RECONNECT_DELAY_BASE = 1000; // Start with 1 second
+
 // Initialize app
 document.addEventListener('DOMContentLoaded', () => {
   initFilters();
   initPanelState();
   initKeyboardShortcuts();
   initClock();
+  initSSE(); // Initialize SSE before polling
   initPolling();
   initTimeUpdater();
   showLoadingStates();
@@ -323,18 +331,226 @@ function handleApiError(err, context) {
 }
 
 // ===========================================
-// POLLING
+// POLLING (Fallback - reduced frequency since we have SSE)
 // ===========================================
 
 function initPolling() {
-  // Timeline: every 30 seconds
-  timelineInterval = setInterval(() => loadTimeline(false), 30000);
+  // Reduced polling as fallback - SSE handles real-time updates
+  // Timeline: every 60 seconds (fallback)
+  timelineInterval = setInterval(() => loadTimeline(false), 60000);
 
-  // Agents: every 15 seconds
-  agentsInterval = setInterval(() => loadAgents(false), 15000);
+  // Agents: every 60 seconds (fallback) 
+  agentsInterval = setInterval(() => loadAgents(false), 60000);
 
-  // Inbox: every 30 seconds
-  inboxInterval = setInterval(() => loadInbox(false), 30000);
+  // Inbox: every 60 seconds (fallback)
+  inboxInterval = setInterval(() => loadInbox(false), 60000);
+}
+
+// ===========================================
+// SSE (Server-Sent Events) - Real-time updates
+// ===========================================
+
+function initSSE() {
+  connectSSE();
+}
+
+function connectSSE() {
+  // Close existing connection if any
+  if (sseConnection) {
+    sseConnection.close();
+    sseConnection = null;
+  }
+
+  // Clear any pending reconnect timer
+  if (sseReconnectTimer) {
+    clearTimeout(sseReconnectTimer);
+    sseReconnectTimer = null;
+  }
+
+  updateSSEStatus('connecting');
+
+  try {
+    const eventSource = new EventSource(`${API_BASE}/api/events`);
+    sseConnection = eventSource;
+
+    eventSource.addEventListener('connected', (e) => {
+      console.log('[SSE] Connected:', JSON.parse(e.data));
+      updateSSEStatus('connected');
+      sseReconnectAttempts = 0; // Reset attempts on successful connection
+    });
+
+    eventSource.addEventListener('task_update', (e) => {
+      try {
+        const data = JSON.parse(e.data);
+        console.log('[SSE] Task update:', data);
+        handleTaskUpdateEvent(data);
+      } catch (err) {
+        console.error('[SSE] Error parsing task_update event:', err);
+      }
+    });
+
+    eventSource.addEventListener('agent_activity', (e) => {
+      try {
+        const data = JSON.parse(e.data);
+        console.log('[SSE] Agent activity:', data);
+        handleAgentActivityEvent(data);
+      } catch (err) {
+        console.error('[SSE] Error parsing agent_activity event:', err);
+      }
+    });
+
+    eventSource.addEventListener('collab', (e) => {
+      try {
+        const data = JSON.parse(e.data);
+        console.log('[SSE] Collab:', data);
+        handleCollabEvent(data);
+      } catch (err) {
+        console.error('[SSE] Error parsing collab event:', err);
+      }
+    });
+
+    eventSource.addEventListener('meeting', (e) => {
+      try {
+        const data = JSON.parse(e.data);
+        console.log('[SSE] Meeting:', data);
+        handleMeetingEvent(data);
+      } catch (err) {
+        console.error('[SSE] Error parsing meeting event:', err);
+      }
+    });
+
+    eventSource.addEventListener('heartbeat', (e) => {
+      // Heartbeat received - connection is alive
+      // console.log('[SSE] Heartbeat:', JSON.parse(e.data));
+    });
+
+    eventSource.onerror = (err) => {
+      console.error('[SSE] Connection error:', err);
+      updateSSEStatus('error');
+      
+      // Close the failed connection
+      eventSource.close();
+      sseConnection = null;
+      
+      // Schedule reconnect
+      scheduleSSEReconnect();
+    };
+
+    eventSource.onopen = () => {
+      console.log('[SSE] Connection opened');
+    };
+
+  } catch (err) {
+    console.error('[SSE] Failed to create EventSource:', err);
+    updateSSEStatus('error');
+    scheduleSSEReconnect();
+  }
+}
+
+function scheduleSSEReconnect() {
+  if (sseReconnectAttempts >= SSE_MAX_RECONNECT_ATTEMPTS) {
+    console.error('[SSE] Max reconnect attempts reached. Falling back to polling only.');
+    updateSSEStatus('disconnected');
+    return;
+  }
+
+  sseReconnectAttempts++;
+  
+  // Exponential backoff with jitter
+  const delay = Math.min(
+    SSE_RECONNECT_DELAY_BASE * Math.pow(2, sseReconnectAttempts - 1) + Math.random() * 1000,
+    30000 // Max 30 seconds
+  );
+  
+  console.log(`[SSE] Reconnecting in ${Math.round(delay)}ms (attempt ${sseReconnectAttempts}/${SSE_MAX_RECONNECT_ATTEMPTS})`);
+  updateSSEStatus('connecting');
+  
+  sseReconnectTimer = setTimeout(() => {
+    connectSSE();
+  }, delay);
+}
+
+function updateSSEStatus(status) {
+  const dot = document.getElementById('sse-status-dot');
+  const text = document.getElementById('sse-status-text');
+  
+  if (!dot || !text) return;
+  
+  dot.className = 'sse-status-dot ' + status;
+  
+  switch (status) {
+    case 'connected':
+      text.textContent = 'Live';
+      break;
+    case 'connecting':
+      text.textContent = 'Connecting...';
+      break;
+    case 'disconnected':
+      text.textContent = 'Offline';
+      break;
+    case 'error':
+      text.textContent = 'Error';
+      break;
+    default:
+      text.textContent = 'Unknown';
+  }
+}
+
+// ===========================================
+// SSE Event Handlers
+// ===========================================
+
+function handleTaskUpdateEvent(data) {
+  // Refresh timeline when task is updated
+  lastKnownState.timeline = null;
+  loadTimeline(true);
+  
+  // Also refresh inbox in case task status affects approvals
+  lastKnownState.inbox = null;
+  loadInbox(true);
+  
+  // Show toast notification
+  showToast('Task Updated', `Task ${data.taskId} is now ${data.status}`, 'info', 2000);
+}
+
+function handleAgentActivityEvent(data) {
+  // Update agent status with pulse animation
+  const agentCard = document.querySelector(`.agent-card[data-agent="${data.agent}"]`);
+  if (agentCard) {
+    const avatar = agentCard.querySelector('.agent-avatar');
+    if (avatar) {
+      avatar.classList.add('active-pulse');
+      setTimeout(() => {
+        avatar.classList.remove('active-pulse');
+      }, 2000);
+    }
+  }
+  
+  // Refresh agents data
+  lastKnownState.agents = null;
+  loadAgents(true);
+}
+
+function handleCollabEvent(data) {
+  // Refresh timeline for collabs
+  lastKnownState.timeline = null;
+  loadTimeline(true);
+  
+  // Refresh inbox for escalated collabs
+  lastKnownState.inbox = null;
+  loadInbox(true);
+  
+  // Show toast
+  showToast('New Collaboration', `Collaboration activity from ${data.agent}`, 'info', 2000);
+}
+
+function handleMeetingEvent(data) {
+  // Refresh timeline for meetings
+  lastKnownState.timeline = null;
+  loadTimeline(true);
+  
+  // Show toast
+  showToast('Meeting Update', `${data.topic} - ${data.meetingDate}`, 'info', 2000);
 }
 
 // ===========================================

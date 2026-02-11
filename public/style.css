@@ -190,6 +190,69 @@ body {
   background: var(--error);
 }
 
+/* SSE Connection Status */
+.sse-status {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-xs);
+  padding: 4px 10px;
+  background: var(--bg-secondary);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  margin-right: var(--spacing-sm);
+}
+
+.sse-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  transition: background-color 0.3s ease;
+}
+
+.sse-status-dot.connecting {
+  background: var(--warning);
+  animation: pulse-dot 1.5s ease-in-out infinite;
+}
+
+.sse-status-dot.connected {
+  background: var(--success);
+}
+
+.sse-status-dot.disconnected {
+  background: var(--error);
+}
+
+.sse-status-dot.error {
+  background: var(--error);
+  animation: pulse-dot 1s ease-in-out infinite;
+}
+
+.sse-status-text {
+  font-size: 11px;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+@keyframes pulse-dot {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+/* Agent active pulse animation */
+.agent-avatar.active-pulse::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 2px solid var(--success);
+  animation: pulse-ring 2s ease-out infinite;
+}
+
 /* ===========================================
    MISSION CONTROL LAYOUT
    =========================================== */
