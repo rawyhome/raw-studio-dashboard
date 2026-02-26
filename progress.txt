@@ -1,0 +1,26 @@
+
+
+## 2026-02-11 09:57 - US-001: Add tasks.json file watcher with SSE broadcast
+- Created tasksWatcher.js module with fs.watchFile for cross-platform atomic write handling
+- Watcher detects changes to tasks.json using fs.watchFile with 500ms polling interval
+- Broadcasts 'task:created' event when new tasks are added
+- Broadcasts 'task:updated' event with {taskId, status, assignee, timestamp} on task changes
+- Properly handles file read errors without crashing (logs error, continues watching)
+- Exports closeTasksWatcher() for cleanup and testing
+- Integrated with server.js - initializes tasks watcher on startup
+- Created comprehensive test suite (tasksWatcher.test.js) with 19 tests covering all functionality
+- All tests pass successfully
+
+**Files changed:**
+- tasksWatcher.js: New file watcher module for tasks.json
+- tasksWatcher.test.js: Comprehensive test suite (19 tests)
+- server.js: Import and initialize tasks watcher after memory watchers
+
+**Learnings:**
+- fs.watchFile is better for atomic write handling than fs.watch (as specified)
+- fs.watchFile uses polling (interval option) which is more reliable across platforms
+- Tracking previous state allows distinguishing creates from updates
+- The tasks.json structure has tasks array with {id, status, assignee, title, ...}
+- Server correctly exports tasksWatcher and closeTasksWatcher for testability
+
+---
